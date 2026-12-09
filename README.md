@@ -21,7 +21,7 @@ Das Spiel braucht eine Grafikkarte mit Vulkan-Unterstützung, was jeder Gaming-P
 | --- | --- | --- |
 | WASD oder Pfeiltasten | linker Stick | krabbeln |
 | Maus, Q und E | rechter Stick | Kamera drehen |
-| Leertaste oder F | A oder X | strampeln (Windeln vertreiben, am Treppengitter rütteln) |
+| linke Maustaste, Leertaste oder F | A oder X | strampeln bzw. mit der Rassel hauen (Windeln vertreiben, am Treppengitter rütteln) |
 | Umschalttaste halten | Schultertaste | schleichen |
 | Esc | Start | Pause |
 | R | Back | Level neu starten |
@@ -32,7 +32,9 @@ Im Titelbild springen die Tasten 1 bis 4 direkt in ein Level.
 
 Krabbelt Luna gegen einen Hocker, schiebt sie ihn. Stösst der Hocker an eine Tür, klettert Luna hinauf, drückt die viel zu hohe Klinke und die Tür geht auf. Das Treppengitter springt nach dreimaligem Strampeln davor auf, das Rütteln hören Mama und Papa aber und schauen in Lunas Richtung.
 
-Der Bauch wird mit der Zeit leer, auf der Treppe schneller. Ein Fläschchen füllt ihn wieder auf. Ist er leer, weint Luna und verliert alle fünf Sekunden ein Herz. Windeln kosten bei Kontakt ein Herz, ein Schnuller gibt eines zurück. Die Rassel aus dem Bad verdoppelt Lunas Strampeln.
+Der Bauch wird mit der Zeit leer, auf der Treppe schneller. Ein Fläschchen füllt ihn wieder auf. Ist er leer, weint Luna und verliert alle fünf Sekunden ein Herz. Ein Schnuller gibt ein Herz zurück.
+
+Windeln jagen Luna und kosten bei Kontakt ein Herz, danach weichen sie kurz zurück. Strampeln trifft alle Windeln rundum bis 1,1 m, ein heller Ring am Boden zeigt die Reichweite. Getroffene Windeln fliegen zurück und sind kurz benommen. Die Rassel aus dem Bad nimmt Luna in die rechte Hand: Damit haut sie doppelt so stark und bis 1,5 m weit, und sie behält die Rassel in den folgenden Levels.
 
 Mama und Papa sehen in einem gelben Kegel nach vorn, Wände, Türen und Möbel verdecken die Sicht. Steht Luna kurz darin, taucht ein Fragezeichen auf, bleibt sie drin, wird sie entdeckt. Ganz nah hören sie Luna auch, beim Schleichen erst aus kürzerer Entfernung. Entdeckt oder ohne Herzen beginnt das Level neu.
 
@@ -69,13 +71,15 @@ Wände, Böden, Türen, das Treppengitter und die Bauklötze entstehen im Code a
 godot --headless --path . -s tests/test_game.gd
 ```
 
-Das Skript spielt elf Situationen in Echtzeit durch, mit Physik, aber ohne Fenster: Hocker an die Tür, Fläschchen, Windeln, Mamas Blick, Schleichen, Gitter, Treppe, Hunger, Ausgang und Kuschelplatz.
+Das Skript spielt 14 Situationen in Echtzeit durch, mit Physik, aber ohne Fenster: Hocker an die Tür, Fläschchen, Windeln (auch von hinten), linke Maustaste, Rassel in der Hand, Mamas Blick, Schleichen, Gitter, Treppe, Hunger, Ausgang und Kuschelplatz.
 
 Bildschirmfotos aus einer bestimmten Lage:
 
 ```bash
 godot --path . -- --state=play --level=2 --tile=4,7 --yaw=-90 --pitch=-30 --press=move_forward --shot=bild.png
 ```
+
+`--rattle` gibt Luna die Rassel in die Hand, `--kick` lässt sie kurz vor dem Bild strampeln.
 
 `tests/inspect_model.gd` zeigt Aufbau, Skelett und Animationen einer Modelldatei.
 

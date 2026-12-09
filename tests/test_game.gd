@@ -32,15 +32,39 @@ func _initialize() -> void:
 		{"name": "Windel klatscht gegen Luna", "frames": 200, "press": [],
 			"setup": func() -> void: _start(0, true); _place(11, 2),
 			"check": func() -> bool: return main.hearts < 3},
-		{"name": "Strampeln vertreibt eine Windel", "frames": 5, "press": [],
+		{"name": "Strampeln trifft auch eine Windel hinter Luna", "frames": 5, "press": [],
 			"setup": func() -> void:
 				_start(0, true)
 				_place(11, 2)
 				var w: Node3D = main.level.windeln[0]
-				w.global_position = main.luna.global_position + Vector3(0.5, 0, 0)
+				w.global_position = main.luna.global_position + Vector3(-0.95, 0, 0)
 				main.luna.yaw = -PI * 0.5
 				main.luna_kick(),
 			"check": func() -> bool: return main.level.windeln.is_empty() and main.stats["windeln"] == 1},
+		{"name": "Linke Maustaste ist Strampeln", "frames": 1, "press": [],
+			"setup": func() -> void: pass,
+			"check": func() -> bool:
+				var ev := InputEventMouseButton.new()
+				ev.button_index = MOUSE_BUTTON_LEFT
+				ev.pressed = true
+				return ev.is_action("kick")},
+		{"name": "Aufgehobene Rassel ist in Lunas Hand", "frames": 60, "press": ["move_left"],
+			"setup": func() -> void: _start(1); _place(2, 3),
+			"check": func() -> bool: return main.has_rattle and main.luna.find_child("rassel_in_hand", true, false) != null},
+		{"name": "Mit der Rassel fliegt die Stinkewindel mit einem Schlag weg", "frames": 5, "press": [],
+			"setup": func() -> void:
+				_start(1, true)
+				_place(14, 8)
+				main.has_rattle = true
+				main.luna.hold_rattle()
+				var stinke: Node3D = null
+				for w in main.level.windeln:
+					if w.kind == "stinke":
+						stinke = w
+				main.level.windeln = [stinke]
+				stinke.global_position = main.luna.global_position + Vector3(0, 0, 1.35)
+				main.luna_kick(),
+			"check": func() -> bool: return main.level.windeln.is_empty()},
 		{"name": "Mama entdeckt Luna vor sich", "frames": 120, "press": [],
 			"setup": func() -> void: _start(1); _place(17, 7),
 			"check": func() -> bool: return main.state == EVENT and main.event_action == "restart"},

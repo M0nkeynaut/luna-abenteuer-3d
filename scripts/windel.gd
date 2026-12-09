@@ -16,6 +16,7 @@ var home := Vector3.ZERO
 var wander_to := Vector3.ZERO
 var wander_t := 0.0
 var hit_cd := 0.0
+var stun := 0.0
 var flash := 0.0
 var knock := Vector3.ZERO
 var t := 0.0
@@ -103,7 +104,11 @@ func _physics_process(delta: float) -> void:
 	var d := to.length()
 	var v := Vector3.ZERO
 	var eye := global_position + Vector3(0, 0.4, 0)
-	if d < CHASE_RANGE and absf(dy) < 1.0 and game.can_see(eye, luna.global_position + Vector3(0, 0.25, 0)):
+	stun = maxf(0.0, stun - delta)
+	if stun > 0.0:
+		# benommen oder auf dem Rueckzug: nicht jagen
+		v = Vector3.ZERO
+	elif d < CHASE_RANGE and absf(dy) < 1.0 and game.can_see(eye, luna.global_position + Vector3(0, 0.25, 0)):
 		v = to / maxf(d, 0.001) * speed
 	else:
 		wander_t -= delta
@@ -121,16 +126,23 @@ func _physics_process(delta: float) -> void:
 	if look.length() > 0.05:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-look.x, -look.z), minf(1.0, 5.0 * delta))
 	var reach := 0.75 if kind == "koenig" else 0.55
-	if d < reach and absf(dy) < 0.8 and hit_cd <= 0.0:
-		hit_cd = 1.3
+	if d < reach and absf(dy) < 0.8 and hit_cd <= 0.0 and stun <= 0.0:
+		hit_cd = 1.6
 		game.windel_hits(self)
+
+
+## Nach einem Treffer bei Luna kurz zurueckweichen.
+func retreat(dir: Vector3) -> void:
+	knock = Vector3(dir.x, 0, dir.z).normalized() * 1.6
+	stun = 1.3
 
 
 ## Gibt true zurueck, wenn die Windel weg ist.
 func take_hit(dmg: int, from_dir: Vector3) -> bool:
 	hp -= dmg
 	flash = 0.35
-	knock = from_dir * 4.0
-	hit_cd = maxf(hit_cd, 0.6)
+	knock = Vector3(from_dir.x, 0, from_dir.z).normalized() * 5.0
+	stun = 1.2
+	hit_cd = maxf(hit_cd, 1.0)
 	_update_label()
 	return hp <= 0

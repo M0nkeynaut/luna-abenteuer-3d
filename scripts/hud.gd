@@ -96,7 +96,8 @@ func _draw_hud() -> void:
 		Art.rattle(self, Vector2(bar.end.x + 28, 37), 0.9, game.time)
 	var lvl := "Level %d/%d · %s" % [game.level_index + 1, LevelData.LEVELS.size(), LevelData.LEVELS[game.level_index]["name"]]
 	text(Vector2(w - 620, 36), lvl, 22, Color("ffe1ee"), HORIZONTAL_ALIGNMENT_RIGHT, 600, true, 6)
-	text(Vector2(w - 620, 58), "Leertaste: strampeln · Umschalt: schleichen · R: neu · Esc: Pause", 14, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_RIGHT, 600, false, 4)
+	var attack := "Linke Maustaste: mit Rassel hauen" if game.has_rattle else "Linke Maustaste: strampeln"
+	text(Vector2(w - 620, 58), attack + " · Umschalt: schleichen · R: neu · Esc: Pause", 14, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_RIGHT, 600, false, 4)
 	if game.luna != null and game.luna.sneaking:
 		text(Vector2(0, size.y - 70), "Luna schleicht ...", 18, Color("cfe8ff"), HORIZONTAL_ALIGNMENT_CENTER, w, true, 6)
 	var msgs: Array = game.messages
@@ -148,7 +149,7 @@ func _draw_title() -> void:
 	text(Vector2(0, 178), "3D · Der Weg zum Spielteppich", 28, Color("ffcf9a"), HORIZONTAL_ALIGNMENT_CENTER, w, true, 8, Color("3a2050"))
 	var a := 0.55 + 0.45 * sin(game.time * 3.5)
 	text(Vector2(0, size.y - 80), "Enter, Leertaste oder Klick zum Starten", 28, Color(1.0, 0.9, 0.95, a), HORIZONTAL_ALIGNMENT_CENTER, w, true, 8, Color("3a2050"))
-	text(Vector2(0, size.y - 40), "WASD/Stick: krabbeln · Maus/rechter Stick: Kamera · Leertaste: strampeln · Umschalt: schleichen · Esc: Pause", 16, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, w, false, 5, Color("3a2050"))
+	text(Vector2(0, size.y - 40), "WASD/Stick: krabbeln · Maus/rechter Stick: Kamera · Linke Maustaste/Leertaste: strampeln · Umschalt: schleichen · Esc: Pause", 16, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, w, false, 5, Color("3a2050"))
 
 
 func _draw_win() -> void:

@@ -18,6 +18,8 @@ const STAIRS_FACTOR := 2.5      # Treppe macht hungriger
 const STARVE_EVERY := 5.0       # Sekunden pro verlorenem Herz bei leerem Bauch
 const START_HEARTS := 3
 const MAX_HEARTS := 5
+const KICK_REACH := 1.1         # Strampeln trifft rundum bis hierhin (Meter)
+const KICK_REACH_RATTLE := 1.5  # mit der Rassel in der Hand
 
 enum State { TITLE, INTRO, PLAY, PAUSE, EVENT, WIN }
 
@@ -50,6 +52,8 @@ var shot_path := ""
 var shot_frames := 0
 var shot_wait := 90
 var shot_press: Array = []
+var shot_kick := false
+var shot_rattle := false
 
 
 func _ready() -> void:
@@ -73,7 +77,7 @@ func _reset_stats() -> void:
 
 # --- Eingabe ------------------------------------------------------------------------
 
-func _add_action(action: String, keys: Array, joy_buttons: Array = [], joy_axes: Array = []) -> void:
+func _add_action(action: String, keys: Array, joy_buttons: Array = [], joy_axes: Array = [], mouse_buttons: Array = []) -> void:
 	if InputMap.has_action(action):
 		return
 	InputMap.add_action(action, 0.25)
@@ -81,6 +85,10 @@ func _add_action(action: String, keys: Array, joy_buttons: Array = [], joy_axes:
 		var e := InputEventKey.new()
 		e.physical_keycode = k
 		InputMap.action_add_event(action, e)
+	for mb in mouse_buttons:
+		var m := InputEventMouseButton.new()
+		m.button_index = mb
+		InputMap.action_add_event(action, m)
 	for b in joy_buttons:
 		var j := InputEventJoypadButton.new()
 		j.button_index = b
@@ -101,7 +109,7 @@ func _setup_input() -> void:
 	_add_action("cam_right", [KEY_E], [], [[JOY_AXIS_RIGHT_X, 1.0]])
 	_add_action("cam_up", [], [], [[JOY_AXIS_RIGHT_Y, -1.0]])
 	_add_action("cam_down", [], [], [[JOY_AXIS_RIGHT_Y, 1.0]])
-	_add_action("kick", [KEY_SPACE, KEY_F], [JOY_BUTTON_A, JOY_BUTTON_X])
+	_add_action("kick", [KEY_SPACE, KEY_F], [JOY_BUTTON_A, JOY_BUTTON_X], [], [MOUSE_BUTTON_LEFT])
 	_add_action("sneak", [KEY_SHIFT], [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER])
 	_add_action("confirm", [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE], [JOY_BUTTON_A, JOY_BUTTON_START])
 	_add_action("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START])
@@ -175,6 +183,8 @@ func _load_level(i: int) -> void:
 	starve_t = 0.0
 	grumbled = false
 	has_rattle = rattle_at_start
+	if has_rattle:
+		luna.hold_rattle()
 	said = {}
 	messages = []
 	fade = 1.0
@@ -265,6 +275,8 @@ func _process(delta: float) -> void:
 		shot_frames += 1
 		for action in shot_press:
 			Input.action_press(action)
+		if shot_kick and shot_frames == shot_wait - 8:
+			luna_kick()
 		if shot_frames == shot_wait:
 			if luna != null:
 				var aabbs: Array = []
@@ -335,6 +347,8 @@ func caught(parent: Node3D) -> void:
 func windel_hits(w: Node3D) -> void:
 	var dir := luna.global_position - w.global_position
 	luna.knockback(dir)
+	# Die Windel zieht sich nach dem Treffer kurz zurueck, damit Luna zurueckschlagen kann.
+	w.retreat(-dir)
 	bubble(luna.global_position + Vector3(0, 0.7, 0), "Bäh!", Color("6a8f2a"))
 	match w.kind:
 		"koenig":
@@ -345,37 +359,50 @@ func windel_hits(w: Node3D) -> void:
 			hurt("Eine Windel klatscht gegen Luna. Bäh!")
 
 
+## Reichweite beim Strampeln (rundum), mit Rassel weiter.
+func kick_reach() -> float:
+	return KICK_REACH_RATTLE if has_rattle else KICK_REACH
+
+
+## Strampeln (ohne Rassel) oder Hauen mit der Rassel: trifft alle Windeln rundum
+## in Reichweite und ruettelt am Treppengitter.
 func luna_kick() -> void:
 	var pos := luna.global_position
-	var fwd := luna.forward()
 	var hit := false
+	var reach_base := kick_reach()
+	kick_ring(pos, reach_base)
+	if has_rattle:
+		luna.swing_rattle()
 	for w in level.windeln.duplicate():
 		if not is_instance_valid(w):
 			continue
 		var to: Vector3 = w.global_position - pos
+		var dy := absf(to.y)
 		to.y = 0.0
-		var reach := 1.05 if w.kind == "koenig" else 0.85
-		if to.length() < reach and (to.length() < 0.4 or fwd.dot(to.normalized()) > 0.1):
-			hit = true
-			var dmg := 2 if has_rattle else 1
-			var gone: bool = w.take_hit(dmg, to.normalized())
-			if gone:
-				level.windeln.erase(w)
-				stats["windeln"] += 1
-				poof(w.global_position + Vector3(0, 0.4, 0))
-				bubble(w.global_position + Vector3(0, 0.8, 0), "Plopp!", Color("3f6fa0"))
-				w.queue_free()
-				match w.kind:
-					"koenig":
-						tell("Luna strampelt den Windelkönig weg! Der Weg ist frei!")
-					"stinke":
-						tell("Weg mit der Stinkewindel!")
-					_:
-						tell("Luna strampelt die Windel weg!")
-			else:
-				bubble(w.global_position + Vector3(0, 0.9, 0), "Hui!", Color("3f6fa0"))
-				var ename := "Der Windelkönig" if w.kind == "koenig" else "Die Stinkewindel"
-				tell("Luna strampelt! %s wackelt. (noch %d)" % [ename, w.hp])
+		var reach := reach_base + (0.25 if w.kind == "koenig" else 0.0)
+		if to.length() > reach or dy > 1.0:
+			continue
+		hit = true
+		var away := to.normalized() if to.length() > 0.05 else luna.forward()
+		var dmg := 2 if has_rattle else 1
+		var gone: bool = w.take_hit(dmg, away)
+		if gone:
+			level.windeln.erase(w)
+			stats["windeln"] += 1
+			poof(w.global_position + Vector3(0, 0.4, 0))
+			bubble(w.global_position + Vector3(0, 0.8, 0), "Bonk!" if has_rattle else "Plopp!", Color("3f6fa0"))
+			w.queue_free()
+			match w.kind:
+				"koenig":
+					tell("Luna vertreibt den Windelkönig! Der Weg ist frei!")
+				"stinke":
+					tell("Weg mit der Stinkewindel!")
+				_:
+					tell("Luna haut die Windel mit der Rassel weg!" if has_rattle else "Luna strampelt die Windel weg!")
+		else:
+			bubble(w.global_position + Vector3(0, 0.9, 0), "Bonk!" if has_rattle else "Hui!", Color("3f6fa0"))
+			var ename := "Der Windelkönig" if w.kind == "koenig" else "Die Stinkewindel"
+			tell("Getroffen! %s wackelt. (noch %d)" % [ename, w.hp])
 	for g in level.gates:
 		if g.is_open:
 			continue
@@ -419,8 +446,9 @@ func pick_up(p: Node3D) -> void:
 			tell("Ein Schnuller! Luna fühlt sich gleich besser. (+1 Herz)")
 		"R":
 			has_rattle = true
+			luna.hold_rattle()
 			bubble(pos, "Rassel!", Color("d0601f"))
-			tell("Luna findet ihre Rassel! Jetzt strampelt sie doppelt so stark.")
+			tell("Luna nimmt ihre Rassel in die Hand! Damit haut sie die Windeln doppelt so stark.")
 	sparkle(pos)
 	level.pickups.erase(p)
 	p.queue_free()
@@ -495,6 +523,29 @@ func _burst(pos: Vector3, color: Color, amount: int, radius: float, velocity: fl
 	get_tree().create_timer(1.5).timeout.connect(p.queue_free)
 
 
+## Heller Ring am Boden, der zeigt, wie weit das Strampeln reicht.
+func kick_ring(pos: Vector3, radius: float) -> void:
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.9
+	torus.outer_radius = 1.0
+	torus.rings = 48
+	ring.mesh = torus
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1.0, 0.95, 0.7, 0.85) if not has_rattle else Color(1.0, 0.6, 0.8, 0.85)
+	ring.material_override = m
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	ring.global_position = pos + Vector3(0, 0.06, 0)
+	ring.scale = Vector3(0.25, 0.2, 0.25)
+	var tw := ring.create_tween().set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3(radius, 0.2, radius), 0.22).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.35)
+	tw.chain().tween_callback(ring.queue_free)
+
+
 func sparkle(pos: Vector3) -> void:
 	_burst(pos, Color("fff2b0"), 24, 0.03, 2.2, -3.0)
 
@@ -530,6 +581,10 @@ func _read_cmdline() -> bool:
 			shot_wait = a.substr(7).to_int()
 		elif a.begins_with("--press="):
 			shot_press = Array(a.substr(8).split(","))
+		elif a == "--rattle":
+			shot_rattle = true
+		elif a == "--kick":
+			shot_kick = true
 	if st == "":
 		return false
 	match st:
@@ -542,6 +597,9 @@ func _read_cmdline() -> bool:
 			start_game(clampi(lvl - 1, 0, LevelData.LEVELS.size() - 1))
 			if st == "play":
 				state = State.PLAY
+	if shot_rattle:
+		has_rattle = true
+		luna.hold_rattle()
 	if tile_arg != "":
 		var parts := tile_arg.split(",")
 		luna.global_position = level.tile_pos(parts[0].to_int(), parts[1].to_int()) + Vector3(0, 0.1, 0)

@@ -19,6 +19,7 @@ var move_vel := Vector3.ZERO
 var crawl_t := 0.0
 var yaw := 0.0
 var rest: Dictionary = {}
+var rattle_node: Node3D
 
 
 func setup(g: Node) -> void:
@@ -44,8 +45,58 @@ func forward() -> Vector3:
 	return Vector3(-sin(yaw), 0, -cos(yaw))
 
 
+## Rassel in die rechte Hand nehmen (am Handknochen des Meshy-Skeletts,
+## bei der Ersatzfigur an der rechten Hand-Kugel).
+func hold_rattle() -> void:
+	if rattle_node != null and is_instance_valid(rattle_node):
+		return
+	var holder := Node3D.new()
+	holder.name = "rassel_in_hand"
+	var pivot := Node3D.new()
+	pivot.name = "schwung"
+	holder.add_child(pivot)
+	pivot.add_child(Models.rattle())
+	var skel := _find_skeleton(model)
+	if skel != null and skel.find_bone("RightHand") >= 0:
+		var att := BoneAttachment3D.new()
+		att.bone_name = "RightHand"
+		skel.add_child(att)
+		att.add_child(holder)
+		# Das Skelett rechnet in Zentimetern: Groesse ausgleichen, Rassel etwa 25 cm lang
+		var s := skel.global_transform.basis.get_scale().x
+		holder.scale = Vector3.ONE * (0.85 / maxf(s, 0.0001))
+		holder.position = Vector3(0, 4.0, 2.0)
+	else:
+		var hand := model.get_node_or_null("hand_1") as Node3D
+		(hand if hand != null else model).add_child(holder)
+		holder.scale = Vector3.ONE * 0.6
+		holder.position = Vector3(0, 0.03, 0)
+	rattle_node = holder
+
+
+## Kurzer Schwung mit der Rassel beim Hauen.
+func swing_rattle() -> void:
+	if rattle_node == null or not is_instance_valid(rattle_node):
+		return
+	var pivot := rattle_node.get_node("schwung") as Node3D
+	var tw := create_tween()
+	tw.tween_property(pivot, "rotation:x", -1.3, 0.09).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pivot, "rotation:x", 0.5, 0.12)
+	tw.tween_property(pivot, "rotation:x", 0.0, 0.12)
+
+
+func _find_skeleton(n: Node) -> Skeleton3D:
+	if n is Skeleton3D:
+		return n
+	for c in n.get_children():
+		var s := _find_skeleton(c)
+		if s != null:
+			return s
+	return null
+
+
 func knockback(dir: Vector3) -> void:
-	knock = Vector3(dir.x, 0, dir.z).normalized() * 3.0
+	knock = Vector3(dir.x, 0, dir.z).normalized() * 1.8
 
 
 func _physics_process(delta: float) -> void:
