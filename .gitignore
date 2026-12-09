@@ -1,0 +1,18 @@
+# Godot 4
+.godot/
+*.tmp
+
+# Exporte
+build/
+
+# Lokale Claude-Einstellungen
+.claude/
+
+# Meshy-Projektdaten (Aufgaben, Vorschaubilder); die fertigen Modelle liegen in models/
+meshy_output/
+
+# Von Godot beim Import aus den GLB-Dateien entpackte Texturen
+models/*.jpg
+models/*.png
+models/*.jpg.import
+models/*.png.import

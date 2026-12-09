@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Erzeugt die 3D-Modelle fuer Lunas Abenteuer 3D mit der Meshy-CLI (0.4.0).
+
+Je Modell: Text-zu-3D-Vorschau, Textur (refine), bei Figuren Rigging und Animationen.
+Fertige Dateien landen in models/<name>.glb, Meshy-Projektdaten in meshy_output/.
+
+Jeder kostenpflichtige Auftrag traegt eine feste --operation-id. Laeuft das Skript ein
+zweites Mal, liefert die CLI fuer bereits abgeschickte Auftraege das gespeicherte Ergebnis,
+statt neu zu bezahlen. Schlaegt ein Schritt fehl, bricht die Kette dieses Modells ab.
+
+Aufruf: python3 tools/meshy_assets.py [name ...]
+"""
+import json
+import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WS = str(ROOT)
+PROJECT_ROOT = str(ROOT / "meshy_output")
+RUNNER = ["npm", "exec", "--yes", "--package=meshy-cli@0.4.0", "--", "meshy"]
+COMMON = ["--output-schema", "v1", "--format", "json", "--no-update-check"]
+LOCK = threading.Lock()
+
+CHAR = "stylized cute cartoon game character, soft rounded shapes, friendly, full body, clean simple materials"
+PROP = "stylized cute cozy game prop, soft rounded shapes, clean simple materials, single object"
+
+MODELS = [
+    {"name": "luna", "poly": 20000, "pose": "a-pose", "height": 0.75,
+     "prompt": "Toddler baby girl about one year old, short light brown hair with a small curl on top, rosy cheeks, "
+               "big friendly eyes, pink pajama onesie with small white stars, standing in A-pose, " + CHAR,
+     "anims": {"luna": 340, "luna_rueckwaerts": 549}},
+    {"name": "mama", "poly": 20000, "pose": "a-pose", "height": 1.65,
+     "prompt": "Young mother in cozy home clothes, teal long-sleeve top, dark comfortable trousers, slippers, "
+               "long brown hair, warm smile, standing in A-pose, " + CHAR,
+     "walk": "mama", "anims": {"mama_sitzend": 363}},
+    {"name": "papa", "poly": 20000, "pose": "a-pose", "height": 1.8,
+     "prompt": "Young father in cozy home clothes, blue t-shirt, dark jeans, socks, short brown hair, "
+               "warm smile, standing in A-pose, " + CHAR,
+     "walk": "papa", "anims": {"papa_sitzend": 363}},
+    {"name": "windel", "poly": 8000,
+     "prompt": "Funny floating monster made of a white baby diaper, big cartoon eyes, mischievous eyebrows, "
+               "small grin, yellow tape tabs on both sides, light blue waistband, no legs, toy-like game enemy, " + PROP},
+    {"name": "windelkoenig", "poly": 10000,
+     "prompt": "Funny king monster made of a big white baby diaper wearing a golden crown with pink jewels, "
+               "grumpy cartoon face, big eyes, yellow tape tabs, light blue waistband, no legs, toy-like game boss, " + PROP},
+    {"name": "flaeschchen", "poly": 5000,
+     "prompt": "Baby milk bottle filled with white milk, light blue screw ring, orange silicone teat, "
+               "measuring marks, standing upright, " + PROP},
+    {"name": "schnuller", "poly": 4000,
+     "prompt": "Baby pacifier with mint green shield, pink ring handle and beige silicone teat, " + PROP},
+    {"name": "rassel", "poly": 4000,
+     "prompt": "Baby rattle toy, pink ball with white dots on a short yellow handle, " + PROP},
+    {"name": "hocker", "poly": 5000,
+     "prompt": "Small wooden step stool for children, round seat, three sturdy legs, warm natural wood, " + PROP},
+    {"name": "gitterbett", "poly": 12000,
+     "prompt": "Wooden baby crib with white vertical bars, light blue mattress and blanket with small pink hearts, "
+               "small white pillow, " + PROP},
+    {"name": "kommode", "poly": 8000,
+     "prompt": "Low wide wooden chest of drawers, three drawers with round golden knobs, warm brown wood, " + PROP},
+    {"name": "sofa", "poly": 10000,
+     "prompt": "Cozy purple three-seat sofa with soft cushions and rounded armrests, " + PROP},
+]
+
+
+def log(name, msg):
+    with LOCK:
+        print(f"[{name}] {msg}", flush=True)
+
+
+def meshy(*args, timeout=1800):
+    proc = subprocess.run(RUNNER + list(args) + COMMON, capture_output=True, text=True, timeout=timeout, cwd=WS)
+    out = proc.stdout.strip()
+    try:
+        data = json.loads(out[out.index("{"):]) if "{" in out else {}
+    except ValueError:
+        data = {}
+    if proc.returncode != 0 or not data.get("ok", False):
+        err = data.get("error") or proc.stderr.strip()[-400:]
+        raise RuntimeError(f"{' '.join(args[:2])} fehlgeschlagen (exit {proc.returncode}): {err}")
+    return data["result"]
+
+
+def wait(resource, task_id, project, stage):
+    res = meshy(resource, "wait", task_id, "--timeout", "1500", "--project", project, "--stage", stage,
+                "--workspace", WS)
+    task = res.get("task") or res
+    status = task.get("status")
+    if status is not None and status != "SUCCEEDED":
+        raise RuntimeError(f"{resource} {task_id} endete mit {status}")
+    return task
+
+
+def download(project, task_id, out, asset=None, model_format=None, stage="delivered"):
+    args = ["download", "--task-json", f"{project}/task_{task_id}.json", "--output", out,
+            "--project", project, "--stage", stage, "--workspace", WS, "--overwrite"]
+    if asset:
+        args += ["--asset", asset]
+    if model_format:
+        args += ["--model-format", model_format]
+    return meshy(*args)
+
+
+def credits(task):
+    return task.get("consumed_credits", "unbekannt")
+
+
+def run(spec):
+    name = spec["name"]
+    data = {"should_remesh": True, "topology": "triangle", "target_polycount": spec["poly"]}
+    args = ["text-to-3d", "create", "--mode", "preview", "--prompt", spec["prompt"], "--target-formats", "glb",
+            "--data", json.dumps(data), "--async", "--operation-id", f"{name}-preview"]
+    if spec.get("pose"):
+        args += ["--pose-mode", spec["pose"]]
+    prev_id = meshy(*args)["submission"]["task_id"]
+    log(name, f"Vorschau abgeschickt: {prev_id}")
+    project_dir = ROOT / "meshy_output" / name
+    if (project_dir / "metadata.json").exists():
+        project = str(project_dir)
+    else:
+        project = meshy("project", "init", "--root", PROJECT_ROOT, "--name", name, "--task-id", prev_id,
+                        "--task-type", "text-to-3d", "--workspace", WS)["project_dir"]
+    task = wait("text-to-3d", prev_id, project, "preview")
+    log(name, f"Vorschau fertig (Credits: {credits(task)})")
+    ref_id = meshy("text-to-3d", "create", "--mode", "refine", "--preview-task-id", prev_id,
+                   "--enable-pbr", "true", "--texture-resolution", "2k", "--target-formats", "glb",
+                   "--async", "--project", project, "--stage", "refine", "--workspace", WS,
+                   "--operation-id", f"{name}-refine")["submission"]["task_id"]
+    task = wait("text-to-3d", ref_id, project, "refine")
+    log(name, f"Textur fertig: {ref_id} (Credits: {credits(task)})")
+    download(project, ref_id, f"{project}/vorschau.png", asset="thumbnail.primary", stage="preview")
+    if not spec.get("height"):
+        download(project, ref_id, str(ROOT / "models" / f"{name}.glb"), model_format="glb")
+        log(name, f"fertig: models/{name}.glb")
+        return
+    rig_id = meshy("rigging", "create", "--input-task-id", ref_id, "--height-meters", str(spec["height"]),
+                   "--async", "--project", project, "--stage", "rigging", "--workspace", WS,
+                   "--operation-id", f"{name}-rig")["submission"]["task_id"]
+    task = wait("rigging", rig_id, project, "rigging")
+    log(name, f"Rigging fertig: {rig_id} (Credits: {credits(task)})")
+    download(project, rig_id, f"{project}/rigged.glb", asset="result.rigged_character_glb_url", stage="rigging")
+    if spec.get("walk"):
+        download(project, rig_id, str(ROOT / "models" / f"{spec['walk']}.glb"),
+                 asset="result.basic_animations.walking_glb_url", stage="rigging")
+        log(name, f"fertig: models/{spec['walk']}.glb (gehen)")
+    for out_name, action in spec.get("anims", {}).items():
+        anim_id = meshy("animate", "create", "--rig-task-id", rig_id, "--action-id", str(action),
+                        "--async", "--project", project, "--stage", f"anim-{out_name}", "--workspace", WS,
+                        "--operation-id", f"{name}-anim-{action}")["submission"]["task_id"]
+        task = wait("animate", anim_id, project, f"anim-{out_name}")
+        download(project, anim_id, str(ROOT / "models" / f"{out_name}.glb"),
+                 asset="result.animation_glb_url", stage="animation")
+        log(name, f"fertig: models/{out_name}.glb (Aktion {action}, Credits: {credits(task)})")
+
+
+def safe_run(spec):
+    try:
+        run(spec)
+        return spec["name"], "ok"
+    except Exception as exc:  # noqa: BLE001
+        log(spec["name"], f"ABBRUCH: {exc}")
+        return spec["name"], f"Fehler: {exc}"
+
+
+if __name__ == "__main__":
+    wanted = set(sys.argv[1:])
+    specs = [m for m in MODELS if not wanted or m["name"] in wanted]
+    (ROOT / "models").mkdir(exist_ok=True)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(safe_run, specs))
+    print("ZUSAMMENFASSUNG")
+    for name, state in results:
+        print(f"  {name}: {state}")
