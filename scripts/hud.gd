@@ -110,7 +110,7 @@ func _draw_card(rect: Rect2) -> void:
 
 func _draw_hud() -> void:
 	var w := size.x
-	Art.rrect(self, Rect2(12, 10, 500, 54), 16.0, Color(0.1, 0.07, 0.16, 0.7))
+	Art.rrect(self, Rect2(12, 10, 545, 54), 16.0, Color(0.1, 0.07, 0.16, 0.7))
 	var hearts: int = game.hearts
 	var slots := maxi(3, hearts)
 	for i in slots:
@@ -133,6 +133,8 @@ func _draw_hud() -> void:
 	# Sammelsachen: Luzie und Schmusedecke (blass, solange sie fehlen)
 	_draw_luzie_icon(Vector2(bar.end.x + 70, 37), game.has_luzie)
 	_draw_blanket_icon(Vector2(bar.end.x + 112, 37), game.has_decke)
+	_draw_gold_icon(Vector2(bar.end.x + 154, 37), game.gold_found.has(game.level_index))
+	text(Vector2(bar.end.x + 170, 44), "%d/%d" % [game.gold_found.size(), game.gold_total()], 16, Color("ffd76a"), HORIZONTAL_ALIGNMENT_LEFT, -1, true)
 	var data: Dictionary = LevelData.LEVELS[game.level_index]
 	var lvl := "Level %d/%d · %s (%s)" % [game.level_index + 1, LevelData.LEVELS.size(), data["name"], data.get("floor", "")]
 	text(Vector2(w - 620, 36), lvl, 22, Color("ffe1ee"), HORIZONTAL_ALIGNMENT_RIGHT, 600, true, 6)
@@ -148,6 +150,8 @@ func _draw_hud() -> void:
 			col = Color("9ee6a8")
 		elif game.carrying != "":
 			line = "Bring %s %s" % [q["item_name"], "auf den Couchtisch" if q.has("target") else "zu " + q["giver"]]
+		elif q.has("count"):
+			line += " (%d/%d)" % [game.quest_have, q["count"]]
 		text(Vector2(w - 620, 84), line, 16, col, HORIZONTAL_ALIGNMENT_RIGHT, 600, true, 5)
 	if game.luna != null and game.luna.sneaking:
 		text(Vector2(0, size.y - 70), "Luna schleicht ...", 18, Color("cfe8ff"), HORIZONTAL_ALIGNMENT_CENTER, w, true, 6)
@@ -185,6 +189,14 @@ func _draw_blanket_icon(c: Vector2, have: bool) -> void:
 		draw_circle(c + p, 1.8, Color(1.0, 0.85, 0.3, a))
 
 
+## Goldener Schnuller: hell, wenn er in diesem Level schon gefunden ist.
+func _draw_gold_icon(c: Vector2, have: bool) -> void:
+	var a := 1.0 if have else 0.45
+	draw_circle(c, 11.0, Color(1.0, 0.8, 0.25, a))
+	draw_circle(c, 7.0, Color(1.0, 0.92, 0.55, a))
+	draw_arc(c + Vector2(0, 11), 5.0, 0.0, PI, 12, Color(1.0, 0.75, 0.2, a), 2.5)
+
+
 func _draw_intro() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.04, 0.12, 0.6))
 	var card := Rect2((size.x - 720) * 0.5, (size.y - 480) * 0.5, 720, 480)
@@ -218,7 +230,14 @@ func _draw_title() -> void:
 	var w := size.x
 	draw_rect(Rect2(0, 0, w, 260), Color(0.05, 0.03, 0.12, 0.35))
 	text(Vector2(0, 120), "Lunas grosses Abenteuer", 64, Color("ffe1ee"), HORIZONTAL_ALIGNMENT_CENTER, w, true, 12, Color("3a2050"))
-	text(Vector2(0, 178), "3D · Der Weg zum Spielteppich", 28, Color("ffcf9a"), HORIZONTAL_ALIGNMENT_CENTER, w, true, 8, Color("3a2050"))
+	text(Vector2(0, 178), "3D · Vom Kinderzimmer bis in den Garten", 28, Color("ffcf9a"), HORIZONTAL_ALIGNMENT_CENTER, w, true, 8, Color("3a2050"))
+	text(Vector2(w - 120, size.y - 12), "Version " + game.updater.VERSION, 14, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_RIGHT, 110, false, 4, Color("3a2050"))
+	var update_msg: String = game.updater.message()
+	if update_msg != "":
+		var bw := font_bold.get_string_size(update_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40.0
+		var box := Rect2((w - bw) * 0.5, 210, bw, 38)
+		Art.rrect(self, box, 14.0, Color(0.1, 0.07, 0.16, 0.8))
+		text(Vector2(box.position.x, box.position.y + 26), update_msg, 20, Color("ffd76a"), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, true)
 	var a := 0.55 + 0.45 * sin(game.time * 3.5)
 	text(Vector2(0, size.y - 80), "Enter, Leertaste oder Klick zum Starten", 28, Color(1.0, 0.9, 0.95, a), HORIZONTAL_ALIGNMENT_CENTER, w, true, 8, Color("3a2050"))
 	text(Vector2(0, size.y - 40), "WASD/Stick: krabbeln · Maus/rechter Stick: Kamera · Linke Maustaste/Leertaste: strampeln · Umschalt: schleichen · Esc: Pause", 16, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, w, false, 5, Color("3a2050"))
@@ -232,12 +251,13 @@ func _draw_win() -> void:
 		Art.heart(self, h.pos, h.size, col)
 	draw_rect(Rect2(0, 0, w, 220), Color(0.05, 0.03, 0.12, 0.35))
 	text(Vector2(0, 100), "Geschafft!", 64, Color("ffe1ee"), HORIZONTAL_ALIGNMENT_CENTER, w, true, 12, Color("3a2050"))
-	var story := "Luna kuschelt sich zwischen Mama und Papa auf den Spielteppich. Ganz warm, ganz weich ... und auf einmal ist sie doch ein bisschen müde. Gute Nacht, Luna!"
+	var story := "Luna sitzt zwischen Mama und Papa auf der Picknickdecke. Die Sonne scheint, Haselnuss knabbert zufrieden an einer Nuss, und Luzie ist auch dabei. Was für ein Abenteuer!"
 	draw_multiline_string_outline(font_bold, Vector2((w - 760) * 0.5, 150), story, HORIZONTAL_ALIGNMENT_CENTER, 760, 21, -1, 6, Color("3a2050"))
 	draw_multiline_string(font_bold, Vector2((w - 760) * 0.5, 150), story, HORIZONTAL_ALIGNMENT_CENTER, 760, 21, -1, Color("fff2e2"))
 	var st: Dictionary = game.stats
-	var line := "Zeit: %d:%02d · Windeln weggestrampelt: %d · Fläschchen: %d · Erwischt: %d" % [
-		int(st["zeit"]) / 60, int(st["zeit"]) % 60, st["windeln"], st["flaschen"], st["erwischt"]]
+	var line := "Zeit: %d:%02d · Gegner weggestrampelt: %d · Fläschchen: %d · Erwischt: %d · Goldene Schnuller: %d/%d" % [
+		int(st["zeit"]) / 60, int(st["zeit"]) % 60, st["windeln"], st["flaschen"], st["erwischt"],
+		game.gold_found.size(), game.gold_total()]
 	text(Vector2(0, size.y - 64), line, 18, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, w, true, 5, Color("3a2050"))
 	if game.win_time > 2.5:
 		var a := 0.55 + 0.45 * sin(game.time * 3.5)

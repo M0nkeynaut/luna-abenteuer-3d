@@ -1,6 +1,7 @@
 class_name Pickup
 extends Area3D
-## Flaeschchen (F), Schnuller (S) oder Rassel (R).
+## Sachen zum Aufheben: Flaeschchen (F), Schnuller (S), Rassel (R), Luzie (U), Schmusedecke (Y),
+## Gegenstand der Aufgabe (Q) und goldener Schnuller (*).
 
 const Models := preload("res://scripts/models.gd")
 const Layers := preload("res://scripts/props.gd")
@@ -33,6 +34,8 @@ func setup(k: String, game: Node) -> void:
 			model = Models.blanket(0.5)
 		"Q":
 			model = Models.quest_item(game.quest_item(), 0.3)
+		"*":
+			model = Models.gold_pacifier()
 		_:
 			model = Models.rattle()
 	add_child(model)

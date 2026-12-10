@@ -111,6 +111,32 @@ MODELS = [
      "prompt": "Red neckerchief bandana with white polka dots, softly folded triangle, " + PROP},
     {"name": "gluehbirne", "poly": 3000,
      "prompt": "Old bare light bulb hanging from a short cord with a small ceiling socket, warm glass, " + PROP},
+    # --- Etappe 1: Garten (Dezember 2026) ---
+    {"name": "eichhoernchen", "poly": 10000,
+     "prompt": "Cute red squirrel sitting upright on its hind legs, big fluffy curled tail, tufted ears, "
+               "big friendly eyes, small paws held in front of the chest, " + PROP},
+    {"name": "haselnuss", "poly": 3000,
+     "prompt": "Single hazelnut with light brown shell and pale cap at the top, " + PROP},
+    {"name": "hummel", "poly": 6000,
+     "prompt": "Funny chubby bumblebee monster, fuzzy yellow and black stripes, small translucent wings, "
+               "big grumpy cartoon eyes, tiny stinger, toy-like game enemy, " + PROP},
+    {"name": "gartenschlauch", "poly": 8000,
+     "prompt": "Funny cheeky monster made of a coiled green garden hose, the brass nozzle is its head with big "
+               "cartoon eyes and a mischievous grin, few water drops, toy-like game enemy, " + PROP},
+    {"name": "rasensprenger", "poly": 5000,
+     "prompt": "Small garden lawn sprinkler on a round base, rotating arm with two nozzles, green and yellow plastic, "
+               + PROP},
+    {"name": "maehroboter", "poly": 8000,
+     "prompt": "Robotic lawn mower, low rounded body, white and green plastic shell, small wheels, "
+               "little display with two friendly eyes on top, " + PROP},
+    {"name": "baum", "poly": 12000,
+     "prompt": "Small apple tree with thick trunk and round full green crown with a few red apples, "
+               "stylized cartoon tree, " + PROP},
+    {"name": "blumenbeet", "poly": 10000,
+     "prompt": "Square raised garden flower bed with a low wooden border, colorful tulips and daisies, "
+               "dark soil, " + PROP},
+    {"name": "goldener_schnuller", "poly": 4000,
+     "prompt": "Shiny golden baby pacifier with a small sparkling star on the shield, precious collectible, " + PROP},
 ]
 
 

@@ -1,6 +1,6 @@
 # Lunas grosses Abenteuer 3D
 
-Third-Person-Version von [Lunas grossem Abenteuer](https://github.com/M0nkeynaut/luna-abenteuer) für Godot 4. Mitten in der Nacht wacht Luna auf: Ihr Kuschelhund Luzie ist weg und ihre Schmusedecke auch. Sie krabbelt durch ein vierstöckiges Haus, vom Kinderzimmer im 2. Stock hinauf auf den Dachboden und hinunter in den dunklen Keller, bis sie mit Luzie und der Decke bei Mama und Papa auf dem Spielteppich im Wohnzimmer ankommt. Die Kamera folgt ihr von hinten, alles läuft in Echtzeit.
+Third-Person-Version von [Lunas grossem Abenteuer](https://github.com/M0nkeynaut/luna-abenteuer) für Godot 4. Mitten in der Nacht wacht Luna auf: Ihr Kuschelhund Luzie ist weg und ihre Schmusedecke auch. Sie krabbelt durch ein vierstöckiges Haus, vom Kinderzimmer im 2. Stock hinauf auf den Dachboden und hinunter in den dunklen Keller, bis sie mit Luzie und der Decke bei Mama und Papa auf dem Spielteppich im Wohnzimmer ankommt. Am nächsten Morgen geht es weiter in den Garten, wo das Eichhörnchen Haselnuss Hilfe braucht. Die Kamera folgt ihr von hinten, alles läuft in Echtzeit.
 
 > **Dieses Projekt ist vibe-codet.** Der gesamte Code wurde von der KI Claudet (Anthropic) geschrieben. M0nkeynaut hat die Anforderungen formuliert, die Ergebnisse ausprobiert und über die nächsten Schritte entschieden.
 
@@ -12,6 +12,8 @@ Third-Person-Version von [Lunas grossem Abenteuer](https://github.com/M0nkeynaut
 | Linux, 64 Bit | [Luna3D-linux.x86_64](https://github.com/M0nkeynaut/luna-abenteuer-3d/releases/latest/download/Luna3D-linux.x86_64) |
 
 Eine Installation ist nicht nötig, die Datei enthält das ganze Spiel.
+
+**Selbst-Update (ab Version 1.3):** Beim Start fragt das Spiel einmal bei GitHub nach, ob es eine neuere Version gibt. Dabei werden keine Daten über den Spieler verschickt, nur die übliche Anfrage an GitHub. Gibt es eine, lädt das Spiel sie im Hintergrund herunter und tauscht seine eigene Datei aus. Im Titelbild steht dann, dass die neue Version bereit ist: `U` startet sofort neu, sonst läuft sie ab dem nächsten Start. Liegt die Datei in einem Ordner, in den das Spiel nicht schreiben darf (z. B. `C:\Programme`), öffnet `U` stattdessen die Download-Seite. Ohne Internet startet das Spiel ganz normal. Versionen vor 1.3 können sich noch nicht selbst aktualisieren: einmal von Hand die neue Datei herunterladen.
 
 ## Voraussetzungen
 
@@ -32,18 +34,19 @@ Eine Installation ist nicht nötig, die Datei enthält das ganze Spiel.
 | Esc | Start | Pause |
 | R | Back | Level neu starten |
 
-Im Titelbild springen die Tasten 1 bis 6 direkt in ein Stockwerk. Luna hat dann die Sachen der Stockwerke davor schon dabei.
+Im Titelbild springen die Tasten 1 bis 7 direkt in ein Level. Luna hat dann die Sachen der Stockwerke davor schon dabei.
 
-## Das Haus
+## Das Haus und der Garten
 
-| Level | Stockwerk | Was passiert |
+| Level | Ort | Was passiert |
 | --- | --- | --- |
 | 1 | 2. Stock: Die Schlafzimmer | Start im Kinderzimmer, Hocker an die Tür schieben. Bad mit Rassel, Ankleidezimmer, Elternschlafzimmer. Mama räumt im Flur Wäsche weg. Gitter aufschlagen und die Treppe hoch. |
 | 2 | 3. Stock: Das grosse Zimmer | Kartons, Truhe und die ersten Staubbälle. Wölkchen, ein grosser Bernhardiner-Plüsch, sucht ihr Halstuch. Schmale Treppe zum Dachboden. |
 | 3 | Dachboden | Eng und dämmrig unter der Dachschräge, Mondlicht durchs Giebelfenster, Staubflusen in der Luft. Hier sitzt Luzie. Ohne sie geht es nicht zurück. |
 | 4 | Treppenhaus: Die lange Treppe | Vier Treppen im Zickzack bis ins Erdgeschoss, vor jeder ein Gitter. |
 | 5 | Erdgeschoss: Der dunkle Keller | Dunkler Keller mit flackernden Glühbirnen und Waschküche, Garage mit Auto, Gaming-Raum mit leuchtenden Bildschirmen. Papa läuft im Flur. Luni, ein grosser alter Plüsch-Labrador, hat seinen Ball verloren. Die Schmusedecke liegt in der Waschküche. |
-| 6 | 1. Stock: Das Wohnzimmer | Küche mit Esszimmer, Klo, Wohnzimmer mit Spielteppich. Die Fernbedienung muss zurück auf den Couchtisch, dann wartet der Windelkönig und am Ende der Kuschelplatz zwischen Mama und Papa. |
+| 6 | 1. Stock: Das Wohnzimmer | Küche mit Esszimmer, Klo, Wohnzimmer mit Spielteppich. Die Fernbedienung muss zurück auf den Couchtisch, dann wartet der Windelkönig und der Kuschelplatz zwischen Mama und Papa. Dort schläft Luna ein. |
+| 7 | Am nächsten Morgen: Der Garten | Tageslicht, Wiese, Apfelbäume, Blumenbeete und Hecken. Das Eichhörnchen Haselnuss hat fünf Nüsse verloren, die überall im Garten liegen. Rasensprenger drehen sich, ein Mähroboter zieht seine Bahn, Hummeln und ein frecher Gartenschlauch greifen an. Ziel ist die Picknickdecke, auf der Mama und Papa frühstücken, aber erst, wenn Haselnuss alle Nüsse hat. |
 
 ## Regeln
 
@@ -55,7 +58,11 @@ Im Titelbild springen die Tasten 1 bis 6 direkt in ein Stockwerk. Luna hat dann 
 
 **Wachhund:** Einmal pro Stockwerk taucht irgendwann zwischen 12 und 40 Sekunden ein Wachhund auf, an einem zufälligen Platz. Er erscheint nur dort, wo er mindestens doppelt so weit von Luna weg ist, wie er sehen kann (Sichtweite 4,5 m, also mindestens 9 m). Findet sich kein solcher Platz, versucht er es ein paar Sekunden später nochmal. Er liegt da und schwenkt den Kopf hin und her, sein Blick ist ein oranger Kegel. Sieht er Luna oder kommt sie ihm ganz nah, bellt er Alarm und Mama und Papa bringen Luna zurück ins Bett.
 
-**Sprechblasen:** Was Luni, Wölkchen, Mama, Papa und der Wachhund sagen, steht in einer Sprechblase über ihnen. Ist die Figur gerade nicht im Bild, klebt die Blase am Bildrand in ihrer Richtung.
+**Goldene Schnuller:** In jedem Level liegt ein goldener Schnuller gut versteckt. Oben links zählt die Anzeige, wie viele Luna schon hat, am Ende steht es im Schlussbild. Ein gefundener Schnuller bleibt gefunden, auch wenn das Level neu beginnt.
+
+**Garten:** Ein Rasensprenger hat zwei Wasserstrahlen, die sich langsam im Kreis drehen. Wer drinsteht, wird nass, verliert ein Herz und rutscht ein Stück weg. Der Mähroboter fährt auf seiner Bahn hin und her und schubst Luna ins Gras, wenn er sie erwischt. Im Garten gibt es keinen Wachhund.
+
+**Sprechblasen:** Was Luni, Wölkchen, Haselnuss, Mama, Papa und der Wachhund sagen, steht in einer Sprechblase über ihnen. Ist die Figur gerade nicht im Bild, klebt die Blase am Bildrand in ihrer Richtung.
 
 **Gegner:** Strampeln trifft alle Gegner rundum bis 1,1 m, ein heller Ring zeigt die Reichweite. Mit der Rassel in der Hand haut Luna doppelt so stark und bis 1,5 m weit.
 
@@ -83,7 +90,7 @@ Trägt Luna einen Gegenstand für eine Aufgabe, hält sie ihn in der linken Hand
 
 Alle Figuren, Gegner, Möbel und Gegenstände sind mit [Meshy](https://www.meshy.ai) aus Textbeschreibungen erzeugt (Text zu 3D, Textur, bei Luna, Mama und Papa auch Rigging und Animation). Die Beschreibungen stehen in `tools/meshy_assets.py`. Das Skript erzeugt Modelle bei Bedarf neu (`python3 tools/meshy_assets.py luzie woelkchen ...`, braucht eine Meshy-Anmeldung und kostet Credits). Die fertigen Dateien liegen in `models/`.
 
-Lunas Animation heisst bei Meshy "Crawl Backward" und wird rückwärts abgespielt, dann krabbelt sie vorwärts. Mama und Papa gehen mit der Laufanimation aus dem Rigging und sitzen im Wohnzimmer im Schneidersitz ("Sit Cross-legged on Floor"). Fehlt eine Modelldatei, baut das Spiel eine einfache Ersatzfigur aus Grundformen. Aus Grundformen sind ohnehin das Auto, der Esstisch, der Gaming-Tisch, das Klo, die Kleiderschränke, die Regale und die Bauklötze.
+Lunas Animation heisst bei Meshy "Crawl Backward" und wird rückwärts abgespielt, dann krabbelt sie vorwärts. Mama und Papa gehen mit der Laufanimation aus dem Rigging und sitzen im Wohnzimmer im Schneidersitz ("Sit Cross-legged on Floor"). Fehlt eine Modelldatei, baut das Spiel eine einfache Ersatzfigur aus Grundformen. Aus Grundformen sind ohnehin die Picknickdecke, das Auto, der Esstisch, der Gaming-Tisch, das Klo, die Kleiderschränke, die Regale und die Bauklötze.
 
 Wände, Böden, Treppen, Türen, Gitter und das Dach entstehen im Code aus den Textkarten in `scripts/levels.gd`. Jede Karte hat eine Höhenkarte, Treppenfelder verbinden die Höhen.
 
@@ -91,13 +98,16 @@ Wände, Böden, Treppen, Türen, Gitter und das Dach entstehen im Code aus den T
 
 | Datei | Inhalt |
 | --- | --- |
-| `scripts/levels.gd` | die sechs Stockwerke als Textkarten mit Legende, Texte und Aufgaben |
-| `scripts/level.gd` | baut ein Stockwerk: Boden, Treppen, Wände, Dach, Licht, Möbel, Figuren |
+| `scripts/levels.gd` | die sechs Stockwerke und der Garten als Textkarten mit Legende, Texte und Aufgaben |
+| `scripts/level.gd` | baut ein Level: Boden, Treppen, Wände, Hecken, Dach, Licht, Möbel, Figuren |
 | `scripts/main.gd` | Spielablauf, Eingabe, Regeln, Aufgaben, Effekte |
 | `scripts/luna.gd` | Luna: krabbeln, schleichen, strampeln, Hocker schieben, Dinge tragen |
 | `scripts/parent_ai.gd` | Mama und Papa: Rundgang, Sichtkegel, Hören |
-| `scripts/windel.gd` | alle Gegner: Windeln, Staubbälle, Babykleider |
-| `scripts/npc.gd` | Luni und Wölkchen: Aufgabe erzählen, danken, mitlaufen |
+| `scripts/windel.gd` | alle Gegner: Windeln, Staubbälle, Babykleider, Hummeln, Gartenschlauch |
+| `scripts/npc.gd` | Luni, Wölkchen und Haselnuss: Aufgabe erzählen, danken, mitlaufen |
+| `scripts/sprinkler.gd` | Rasensprenger: drehende Wasserstrahlen |
+| `scripts/mower.gd` | Mähroboter: fährt hin und her, schubst Luna |
+| `scripts/updater.gd` | Selbst-Update über GitHub-Releases, Versionsnummer des Spiels |
 | `scripts/guard_dog.gd` | Wachhund: Kopf schwenken, Sichtkegel, Hören, Alarm |
 | `scripts/models.gd` | lädt die Meshy-Modelle und baut Ersatzfiguren |
 | `scripts/hud.gd` | Anzeige, Einblendungen, Titel- und Schlussbild |
@@ -108,7 +118,13 @@ Wände, Böden, Treppen, Türen, Gitter und das Dach entstehen im Code aus den T
 godot --headless --path . -s tests/test_game.gd
 ```
 
-Das Skript spielt 34 Situationen in Echtzeit durch, mit Physik, aber ohne Fenster. Darunter sind Hocker und Tür, Gegner und Rassel, Mamas Blick, Gitter, Treppen und Hunger, Luzie, die Schmusedecke, der Wachhund (Abstand beim Auftauchen in allen Stockwerken, Alarm), die Sprechblasen, die drei Aufgaben und der Kuschelplatz.
+Das Skript spielt 49 Situationen in Echtzeit durch, mit Physik, aber ohne Fenster. Darunter sind Hocker und Tür, Gegner und Rassel, Mamas Blick, Gitter, Treppen und Hunger, Luzie, die Schmusedecke, der Wachhund (Abstand beim Auftauchen in allen Stockwerken, Alarm), die Sprechblasen, die vier Aufgaben, der Kuschelplatz, der Übergang in den Garten, Nüsse sammeln, Rasensprenger, Mähroboter, Hummel, Gartenschlauch und die goldenen Schnuller.
+
+```bash
+godot --headless --path . -s tests/test_updater.gd
+```
+
+Prüft den Versionsvergleich des Updaters.
 
 ```bash
 python3 tools/check_levels.py
@@ -125,6 +141,8 @@ godot --path . -- --state=play --level=2 --tile=4,7 --yaw=-90 --pitch=-30 --pres
 `--rattle` gibt Luna die Rassel in die Hand, `--kick` lässt sie kurz vor dem Bild strampeln, `--dog` lässt den Wachhund sofort auftauchen. `tests/inspect_model.gd` zeigt Aufbau, Skelett und Animationen einer Modelldatei.
 
 ## Exporte bauen
+
+Vor einem neuen Release die Versionsnummer `VERSION` in `scripts/updater.gd` erhöhen und das Release auf GitHub mit dem passenden Tag anlegen (`v1.4` zu `VERSION := "1.4"`), sonst bietet das Spiel das Update immer wieder an oder findet es nicht. Die Dateien im Release müssen `Luna3D.exe` und `Luna3D-linux.x86_64` heissen.
 
 Mit den Export-Vorlagen von Godot 4.7.2:
 

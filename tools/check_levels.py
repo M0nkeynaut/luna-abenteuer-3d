@@ -9,9 +9,9 @@ from collections import deque
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "scripts" / "levels.gd"
-KNOWN = set("#.~:;_DdEGTXZibeaAcozvjnkrmqt12LHMPFSRUYwWK3456BNQV")
-BLOCKING = set("#EbeaocvzjnkrmqtV12B")  # Waende und Moebel; Tueren/Gitter gelten als passierbar
-ITEMS = set("FSRUYwWK3456HMPQN")
+KNOWN = set("#.~:;_DdEGTXZibeaAcozvjnkrmqt12LHMPFSRUYwWK3456BNQV*,=hyfpOC78")
+BLOCKING = set("#EbeaocvzjnkrmqtV12Bhyf")  # Waende und Moebel; Tueren/Gitter gelten als passierbar
+ITEMS = set("FSRUYwWK3456HMPQN*C78pO")
 
 
 def blocks(text):

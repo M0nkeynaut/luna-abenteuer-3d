@@ -12,17 +12,23 @@ const PickupScript := preload("res://scripts/pickup.gd")
 const WindelScript := preload("res://scripts/windel.gd")
 const ParentScript := preload("res://scripts/parent_ai.gd")
 const NpcScript := preload("res://scripts/npc.gd")
+const SprinklerScript := preload("res://scripts/sprinkler.gd")
+const MowerScript := preload("res://scripts/mower.gd")
 
 const TILE := 1.2
 const DOOR_H := 2.15
 const PUZZLE := [Color("f4707f"), Color("f6a55a"), Color("f2d04a"), Color("62c98a"), Color("5fa8ee")]
-const PARENT_TILES := [".", "~", "_", "d", "g", ":", ";", "i"]
-const ENTITY_CHARS := ["L", "w", "W", "K", "3", "4", "5", "6", "M", "P", "H", "F", "S", "R", "U", "Y", "B", "N", "Q"]
+const PARENT_TILES := [".", "~", "_", "d", "g", ":", ";", "i", ",", "="]
+const ENTITY_CHARS := ["L", "w", "W", "K", "3", "4", "5", "6", "7", "8", "M", "P", "H", "F", "S", "R", "U", "Y",
+	"B", "N", "C", "Q", "*", "p", "O"]
 const ENEMY_KINDS := {"w": "windel", "W": "stinke", "K": "koenig", "3": "strampler", "4": "socke",
-	"5": "staubball", "6": "staubchen"}
+	"5": "staubball", "6": "staubchen", "7": "hummel", "8": "schlauch"}
+const NPC_NAMES := {"B": "Wölkchen", "N": "Luni", "C": "Haselnuss"}
 const BLOCK_CHARS := ["b", "e", "a", "A", "c", "V"]
 const RUN_CHARS := ["o", "z", "v"]
-const SINGLE_CHARS := ["t", "k", "r", "m", "q", "j", "n"]
+const SINGLE_CHARS := ["t", "k", "r", "m", "q", "j", "n", "y", "f"]
+const HEDGE_H := 1.3          # Hecken im Garten
+const HOUSE_H := 3.4          # Hauswand im Garten
 
 var game: Node
 var index := 0
@@ -50,6 +56,9 @@ var sitters: Dictionary = {}   # Mama und Papa auf dem Spielteppich (fuer Sprech
 var quest_target = null       # Ablageplatz fuer den Aufgaben-Gegenstand (Couchtisch)
 var bulbs: Array = []         # flackernde Lichter im Dunkeln
 var screens: Array = []       # Bildschirmlichter im Gaming-Raum
+var sprinklers: Array = []
+var mowers: Array = []
+var outdoor := false
 var center := Vector3.ZERO
 var goal_center := Vector3.ZERO
 var t := 0.0
@@ -60,6 +69,7 @@ func build(g: Node, i: int) -> void:
 	index = i
 	data = LevelData.LEVELS[i]
 	light_mode = data.get("light", "night")
+	outdoor = data.get("outdoor", false)
 	wall_h = 1.4 if data.get("roof", false) else 2.6
 	start_yaw = deg_to_rad(data.get("start_yaw", -90.0))
 	_parse()
@@ -123,7 +133,7 @@ func _parse() -> void:
 
 
 func _floor_under(x: int, y: int) -> String:
-	var count := {".": 0, "~": 0, "_": 0, ":": 0, ";": 0}
+	var count := {".": 0, "~": 0, "_": 0, ":": 0, ";": 0, ",": 0, "=": 0}
 	for o in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		var n: Vector2i = Vector2i(x, y) + o
 		if n.x < 0 or n.y < 0 or n.x >= cols or n.y >= rows:
@@ -132,7 +142,9 @@ func _floor_under(x: int, y: int) -> String:
 		if count.has(ch):
 			count[ch] += 1
 	var best := "."
-	for k in ["~", "_", ":", ";"]:
+	if outdoor:
+		best = ","
+	for k in ["~", "_", ":", ";", "="]:
 		if count[k] > count[best]:
 			best = k
 	return best
@@ -145,7 +157,7 @@ func tile(x: int, y: int) -> String:
 
 
 func _walkable(ch: String) -> bool:
-	return ch in [".", "~", "_", "d", "T", "X", "Z", "g", ":", ";", "i", "G"]
+	return ch in [".", "~", "_", "d", "T", "X", "Z", "g", ":", ";", "i", "G", ",", "="]
 
 
 ## Hoehe an Weltposition z im Feld (x, y). Treppen werden zwischen ihren Enden interpoliert.
@@ -177,6 +189,9 @@ func on_stairs(pos: Vector3) -> bool:
 # --- Licht und Umgebung ------------------------------------------------------------------
 
 func _build_environment() -> void:
+	if light_mode == "day":
+		_build_daylight()
+		return
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("1b1530") if light_mode == "night" else Color("06050a")
@@ -254,6 +269,44 @@ func _process(delta: float) -> void:
 		l.light_color = Color.from_hsv(fmod(t * 0.05 + l.position.x * 0.1, 1.0), 0.7, 1.0)
 
 
+## Morgenlicht im Garten: Himmel, tief stehende warme Sonne, keine Lampen.
+func _build_daylight() -> void:
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("5f9ee8")
+	sky_mat.sky_horizon_color = Color("cfe3f5")
+	sky_mat.ground_horizon_color = Color("cfe3f5")
+	sky_mat.ground_bottom_color = Color("6f9a55")
+	sky_mat.sun_angle_max = 20.0
+	sky_mat.energy_multiplier = 1.25
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.45
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.85
+	env.ssao_enabled = true
+	env.ssao_radius = 0.8
+	env.glow_enabled = true
+	env.glow_intensity = 0.2
+	env.fog_enabled = true
+	env.fog_light_color = Color("b8d2ea")
+	env.fog_density = 0.002
+	env.fog_sky_affect = 0.0
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color("fff0d6")
+	sun.light_energy = 0.95
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 40.0
+	sun.rotation_degrees = Vector3(-38, -35, 0)
+	add_child(sun)
+
+
 # --- Boden -------------------------------------------------------------------------------
 
 func _floor_kind(ch: String) -> String:
@@ -266,9 +319,13 @@ func _floor_kind(ch: String) -> String:
 			return "concrete"
 		";":
 			return "carpet"
-		"#", "E":
+		",", "p", "O", "C", "y", "f", "7", "8":
+			return "grass"
+		"=":
+			return "path"
+		"#", "E", "h":
 			return "dark"
-	return "wood"
+	return "grass" if outdoor else "wood"
 
 
 func _floor_tint(ch: String, x: int, y: int) -> Color:
@@ -277,6 +334,8 @@ func _floor_tint(ch: String, x: int, y: int) -> Color:
 		var style: String = data.get("rug", "rosa")
 		if style == "puzzle":
 			return PUZZLE[(x + y * 2) % PUZZLE.size()]
+		if style == "picknick":
+			return Color("e0484f") if (x + y) % 2 == 0 else Color("fbf4ea")
 		return Color("e57f9c") if style == "rosa" else Color("6f9fd6")
 	if kind == "carpet":
 		return Color("3e4a7a")
@@ -284,6 +343,10 @@ func _floor_tint(ch: String, x: int, y: int) -> Color:
 		return Color("8c8a86")
 	if kind == "dark":
 		return Color("3b2e4e")
+	if kind == "grass":
+		return Color("5f9a3c")
+	if kind == "path":
+		return Color("a8977a")
 	return data.get("floor_tint", Color.WHITE)
 
 
@@ -324,6 +387,20 @@ static func _tile_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## Gartenweg: unregelmaessige Steinplatten mit dunklen Fugen.
+static func _stone_texture() -> ImageTexture:
+	var size := 128
+	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.08
+	for y in size:
+		for x in size:
+			var joint := (x + (16 if y >= 64 else 0)) % 64 < 3 or y % 64 < 3
+			var v := 0.82 + noise.get_noise_2d(x, y) * 0.12
+			img.set_pixel(x, y, Color(0.45, 0.42, 0.38) if joint else Color(v, v * 0.97, v * 0.92))
+	return ImageTexture.create_from_image(img)
+
+
 static func _noise_texture(freq: float, low: float) -> NoiseTexture2D:
 	var noise := FastNoiseLite.new()
 	noise.frequency = freq
@@ -340,7 +417,7 @@ static func _noise_texture(freq: float, low: float) -> NoiseTexture2D:
 
 
 func _build_floor() -> void:
-	var kinds := ["wood", "bath", "rug", "concrete", "carpet", "dark"]
+	var kinds := ["wood", "bath", "rug", "concrete", "carpet", "dark", "grass", "path"]
 	var tools := {}
 	var count := {}
 	for kind in kinds:
@@ -374,9 +451,11 @@ func _build_floor() -> void:
 					st.set_uv(Vector2(p.x, p.z) / TILE)
 					st.add_vertex(p)
 	var textures := {"wood": _wood_texture(), "bath": _tile_texture(), "rug": _noise_texture(0.3, 0.88),
-		"concrete": _noise_texture(0.15, 0.7), "carpet": _noise_texture(0.4, 0.8), "dark": null}
+		"concrete": _noise_texture(0.15, 0.7), "carpet": _noise_texture(0.4, 0.8), "dark": null,
+		"grass": _noise_texture(0.5, 0.72), "path": _stone_texture()}
 	var scales := {"wood": Vector3(0.5, 0.5, 1), "bath": Vector3(1, 1, 1), "rug": Vector3(2, 2, 1),
-		"concrete": Vector3(0.7, 0.7, 1), "carpet": Vector3(2, 2, 1), "dark": Vector3.ONE}
+		"concrete": Vector3(0.7, 0.7, 1), "carpet": Vector3(2, 2, 1), "dark": Vector3.ONE,
+		"grass": Vector3(1.5, 1.5, 1), "path": Vector3(0.6, 0.6, 1)}
 	var all := SurfaceTool.new()
 	all.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for kind in kinds:
@@ -387,7 +466,7 @@ func _build_floor() -> void:
 		mi.mesh = mesh
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
-		m.roughness = 0.9 if kind in ["rug", "carpet", "concrete"] else 0.7
+		m.roughness = 0.9 if kind in ["rug", "carpet", "concrete", "grass", "path"] else 0.7
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if textures[kind] != null:
 			m.albedo_texture = textures[kind]
@@ -405,6 +484,24 @@ func _build_floor() -> void:
 	body.add_child(cs)
 	add_child(body)
 	_build_slabs()
+	if outdoor:
+		_build_surroundings()
+
+
+## Draussen: Wiese bis zum Horizont, damit der Garten nicht in der Luft haengt.
+func _build_surroundings() -> void:
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(160, 160)
+	ground.mesh = plane
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("5a9238")
+	m.albedo_texture = _noise_texture(0.5, 0.72)
+	m.uv1_scale = Vector3(80, 80, 1)
+	m.roughness = 0.95
+	ground.material_override = m
+	ground.position = center + Vector3(0, min_h - 0.02, 0)
+	add_child(ground)
 
 
 ## Dicke Bodenplatten unter allen flachen Feldern, damit niemand durch den Boden faellt.
@@ -435,7 +532,19 @@ func _build_slabs() -> void:
 # --- Waende und Dach ---------------------------------------------------------------------
 
 func _is_wallish(ch: String) -> bool:
-	return ch == "#" or ch == "E"
+	return ch == "#" or ch == "E" or ch == "h"
+
+
+## Oberkante einer Wand. Draussen sind "#" Hecken und "h"/"E" die Hauswand.
+func _wall_top_for(ch: String) -> float:
+	if not outdoor:
+		return _wall_top()
+	return max_h + (HEDGE_H if ch == "#" else HOUSE_H)
+
+
+static func _hedge_texture() -> NoiseTexture2D:
+	var tex := _noise_texture(0.9, 0.45)
+	return tex
 
 
 func _wall_top() -> float:
@@ -449,6 +558,12 @@ func _build_walls() -> void:
 	var wall_mat := Models.mat(wall_col, 0.9)
 	var cap_mat := Models.mat(Color("3b2e4e"), 0.9)
 	var base_mat := Models.mat(Color("f4ead8"), 0.7)
+	var hedge_mat := StandardMaterial3D.new()
+	hedge_mat.albedo_color = Color("4f8a3a")
+	hedge_mat.albedo_texture = _hedge_texture()
+	hedge_mat.uv1_triplanar = true
+	hedge_mat.uv1_scale = Vector3(0.8, 0.8, 0.8)
+	hedge_mat.roughness = 1.0
 	for y in rows:
 		var x := 0
 		while x < cols:
@@ -456,13 +571,18 @@ func _build_walls() -> void:
 				x += 1
 				continue
 			var start := x
-			while x < cols and _is_wallish(tile(x, y)):
+			var hedge := outdoor and tile(x, y) == "#"
+			while x < cols and _is_wallish(tile(x, y)) and (outdoor and tile(x, y) == "#") == hedge:
 				x += 1
 			var length := (x - start) * TILE
 			var c := Vector3(start * TILE + length * 0.5, 0, (y + 0.5) * TILE)
-			_add_box(c + Vector3(0, (base + top) * 0.5, 0), Vector3(length, top - base, TILE), wall_mat, true)
-			if not data.get("roof", false):
-				_add_box(c + Vector3(0, top + 0.03, 0), Vector3(length + 0.02, 0.06, TILE + 0.02), cap_mat, false)
+			var run_top := _wall_top_for(tile(start, y))
+			_add_box(c + Vector3(0, (base + run_top) * 0.5, 0), Vector3(length, run_top - base, TILE * (0.9 if hedge else 1.0)),
+				hedge_mat if hedge else wall_mat, true)
+			if not data.get("roof", false) and not hedge:
+				_add_box(c + Vector3(0, run_top + 0.03, 0), Vector3(length + 0.02, 0.06, TILE + 0.02), cap_mat, false)
+	if outdoor:
+		_build_house_windows()
 	# Fussleisten, wo Boden an die Wand grenzt
 	for y in rows:
 		for x in cols:
@@ -472,7 +592,7 @@ func _build_walls() -> void:
 				var nx: int = x + o.x
 				var ny: int = y + o.y
 				var nch := tile(nx, ny)
-				if _is_wallish(nch) or nch == "D" or nch == "T" or nx < 0 or ny < 0 or nx >= cols or ny >= rows:
+				if _is_wallish(nch) or nch == "D" or nch == "T" or nx < 0 or ny < 0 or nx >= cols or ny >= rows or outdoor:
 					continue
 				var h := tile_pos(nx, ny).y
 				var p := Vector3((x + 0.5) * TILE + o.x * TILE * 0.5, h + 0.06, (y + 0.5) * TILE + o.y * TILE * 0.5)
@@ -487,6 +607,21 @@ func _build_walls() -> void:
 				var bottom := c.y + DOOR_H
 				if top > bottom:
 					_add_box(Vector3(c.x, (bottom + top) * 0.5, c.z), Vector3(TILE, top - bottom, TILE), wall_mat, true)
+
+
+## Garten: Fenster mit Rahmen in der Hauswand ("h"), jedes vierte Feld, zur Gartenseite (+z).
+func _build_house_windows() -> void:
+	var glass := Models.mat(Color("9cc4e4"), 0.15)
+	var frame := Models.mat(Color("f7f3ea"), 0.6)
+	for y in rows:
+		for x in cols:
+			if tile(x, y) != "h" or x % 4 != 1 or not _walkable(tile(x, y + 1)) and tile(x, y + 1) != ",":
+				continue
+			var p := tile_pos(x, y + 1)
+			var face := (y + 1) * TILE + 0.01
+			_add_box(Vector3(p.x, max_h + 1.75, face), Vector3(TILE * 0.85, 1.05, 0.04), frame, false)
+			_add_box(Vector3(p.x, max_h + 1.75, face + 0.01), Vector3(TILE * 0.7, 0.9, 0.04), glass, false)
+			_add_box(Vector3(p.x, max_h + 1.75, face + 0.03), Vector3(0.05, 0.9, 0.02), frame, false)
 
 
 ## Satteldach ueber dem ganzen Stockwerk: First in der Mitte (entlang x), unten auf den Waenden.
@@ -728,6 +863,14 @@ func _build_objects() -> void:
 						piece = Models.toilet()
 					"j":
 						piece = Models.wardrobe()
+					"y":
+						piece = Models.tree(x * 13 + y * 7)
+						piece.position = p
+						add_child(piece)
+						_add_blocker(p, Vector3(TILE * 0.5, 2.0, TILE * 0.5))
+						continue
+					"f":
+						piece = Models.flowerbed()
 					_:
 						piece = Models.shelf()
 				_place(piece, p, yaw)
@@ -751,8 +894,12 @@ func _build_objects() -> void:
 					Models.part(leaf, Models.box(Vector3(TILE - 0.06, DOOR_H - 0.02, 0.07)), Color("a8713f"), Vector3(-TILE * 0.5 + 0.04, DOOR_H * 0.5, TILE * 0.5 - 0.04), Vector3(0, PI * 0.5, 0))
 				"E":
 					var deco := Node3D.new()
-					deco.position = p + Vector3(TILE * 0.5 + 0.02, 0, 0)
-					deco.rotation.y = PI * 0.5
+					if _wall_along_x(x, y):
+						# Tuer in einer Wand entlang x (Hauswand im Garten): Vorderseite nach +z
+						deco.position = p + Vector3(0, 0, TILE * 0.5 + 0.02)
+					else:
+						deco.position = p + Vector3(TILE * 0.5 + 0.02, 0, 0)
+						deco.rotation.y = PI * 0.5
 					add_child(deco)
 					Models.part(deco, Models.box(Vector3(TILE - 0.1, DOOR_H, 0.05)), Color("7d5634"), Vector3(0, DOOR_H * 0.5, 0))
 					Models.part(deco, Models.sphere(0.035), Color("f2c94c"), Vector3(0.4, 1.95, -0.04))
@@ -897,7 +1044,7 @@ func _patrol_end(x: int, y: int, dir: Vector2i) -> Vector2i:
 ## nicht direkt an Ausgang, Treppe, Gegenstaenden oder anderen Figuren. Mit Blickrichtung ins Freie.
 func dog_spots(luna_pos: Vector3, min_dist: float) -> Array:
 	var spots: Array = []
-	var free_floor := [".", "~", "_", ":", ";", "i"]
+	var free_floor := [".", "~", "_", ":", ";", "i", ",", "="]
 	var avoid: Array = []
 	for n in pickups + npcs + parents + stools:
 		if is_instance_valid(n):
@@ -968,15 +1115,39 @@ func _spawn_entities() -> void:
 				add_child(stool)
 				stool.setup()
 				stools.append(stool)
-			"B", "N":
+			"B", "N", "C":
 				var npc := NpcScript.new() as NPC
 				npc.position = p
 				add_child(npc)
-				npc.setup("Wölkchen" if ch == "B" else "Luni", game)
+				npc.setup(NPC_NAMES[ch], game)
 				npc.rotation.y = start_yaw + PI
 				npcs.append(npc)
 				if ch == "B":
 					_add_blocker(p, Vector3(TILE * 0.8, 1.1, TILE * 0.8))
+			"*":
+				# Schon in einem frueheren Versuch gefunden: liegt nicht nochmal da.
+				if game.gold_found.has(index):
+					continue
+				var gold := PickupScript.new() as Pickup
+				gold.position = p
+				add_child(gold)
+				gold.setup(ch, game)
+				pickups.append(gold)
+			"p":
+				var spr := SprinklerScript.new() as Sprinkler
+				spr.position = p
+				add_child(spr)
+				spr.setup(game, float(x * 1.7 + y))
+				sprinklers.append(spr)
+			"O":
+				var d: Vector2i = dirs.get(ch, Vector2i.RIGHT)
+				var end_b := _patrol_end(x, y, d)
+				var end_a := _patrol_end(x, y, -d)
+				var mower := MowerScript.new() as Maehroboter
+				mower.position = p
+				add_child(mower)
+				mower.setup(game, tile_pos(end_a.x, end_a.y), tile_pos(end_b.x, end_b.y))
+				mowers.append(mower)
 			"F", "S", "R", "U", "Y", "Q":
 				var pick := PickupScript.new() as Pickup
 				pick.position = p

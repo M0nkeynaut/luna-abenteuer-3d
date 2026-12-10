@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## Kamera-Richtung in den Tests: yaw -90 Grad, dann ist "vorwaerts" +X (nach rechts auf der Karte),
 ## "rechts" +Z (nach unten auf der Karte), "links" -Z (nach oben) und "zurueck" -X (nach links).
-## Levels: 0 Schlafzimmer, 1 grosses Zimmer, 2 Dachboden, 3 Treppenhaus, 4 Keller, 5 Wohnzimmer.
+## Levels: 0 Schlafzimmer, 1 grosses Zimmer, 2 Dachboden, 3 Treppenhaus, 4 Keller, 5 Wohnzimmer, 6 Garten.
 
 const Models := preload("res://scripts/models.gd")
 const GuardScript := preload("res://scripts/guard_dog.gd")
@@ -230,7 +230,82 @@ func _initialize() -> void:
 			"setup": func() -> void:
 				main.state = PLAY
 				_place(16, 3),
+			"check": func() -> bool: return main.state == EVENT and main.event_action == "next"},
+		{"name": "Nach dem Kuscheln geht es am nächsten Morgen in den Garten", "frames": 2, "press": [],
+			"setup": func() -> void: main._finish_event(),
+			"check": func() -> bool: return main.level_index == 6 and main.state == 1 and main.level.outdoor},
+		{"name": "Garten: Tageslicht, fünf Nüsse, drei Rasensprenger, Mähroboter, Haselnuss", "frames": 2, "press": [],
+			"setup": func() -> void: _start(6),
+			"check": func() -> bool:
+				var nuts := 0
+				for pk in main.level.pickups:
+					if pk.kind == "Q":
+						nuts += 1
+				return main.level.light_mode == "day" and nuts == 5 and main.level.sprinklers.size() == 3 \
+					and main.level.mowers.size() == 1 and main.level.npcs[0].who == "Haselnuss"},
+		{"name": "Eine Nuss aufheben zählt mit, Luna trägt noch nichts", "frames": 70, "press": ["move_forward"],
+			"setup": func() -> void: _start(6); _place(22, 4),
+			"check": func() -> bool: return main.quest_have == 1 and main.carrying == ""},
+		{"name": "Mit der fünften Nuss trägt Luna die Nüsse", "frames": 70, "press": ["move_forward"],
+			"setup": func() -> void: _start(6); main.quest_have = 4; _place(22, 4),
+			"check": func() -> bool: return main.quest_have == 5 and main.carrying == "haselnuss"},
+		{"name": "Ohne Nüsse zählt die Picknickdecke nicht", "frames": 90, "press": ["move_right"],
+			"setup": func() -> void: _start(6); main.level.mowers.clear(); _place(20, 12),
+			"check": func() -> bool: return main.state == PLAY and _said("Mama")},
+		{"name": "Nüsse zu Haselnuss: Dank und ein Herz extra", "frames": 30, "press": [],
+			"setup": func() -> void:
+				_start(6)
+				main.quest_have = 5
+				main.carrying = "haselnuss"
+				_place(21, 9),
+			"check": func() -> bool: return main.quest_done and main.carrying == "" and main.hearts == 4 and _said("Haselnuss")},
+		{"name": "Danach Picknickdecke erreicht: geschafft", "frames": 90, "press": ["move_right"],
+			"setup": func() -> void: _place(20, 12),
 			"check": func() -> bool: return main.state == EVENT and main.event_action == "win"},
+		{"name": "Im Strahl des Rasensprengers wird Luna nass", "frames": 3, "press": [],
+			"setup": func() -> void:
+				_start(6)
+				var spr: Node3D = main.level.sprinklers[0]
+				spr.angle = 0.0
+				main.luna.global_position = spr.global_position + Vector3(1.2, 0.1, 0),
+			"check": func() -> bool: return main.hearts == 2},
+		{"name": "Neben dem Strahl bleibt Luna trocken", "frames": 3, "press": [],
+			"setup": func() -> void:
+				_start(6)
+				var spr: Node3D = main.level.sprinklers[0]
+				spr.angle = PI * 0.5
+				main.luna.global_position = spr.global_position + Vector3(1.2, 0.1, 0),
+			"check": func() -> bool: return main.hearts == 3},
+		{"name": "Mähroboter schubst Luna ins Gras", "frames": 3, "press": [],
+			"setup": func() -> void:
+				_start(6)
+				var m: Node3D = main.level.mowers[0]
+				main.luna.global_position = m.global_position + Vector3(0.4, 0.1, 0),
+			"check": func() -> bool: return main.hearts == 2},
+		{"name": "Hummel fliegt zu Luna und pikst", "frames": 200, "press": [],
+			"setup": func() -> void: _start(6, true); _only("hummel"); _place(7, 4),
+			"check": func() -> bool: return main.hearts < 3},
+		{"name": "Gartenschlauch lässt sich wegstrampeln (zwei Treffer)", "frames": 5, "press": [],
+			"setup": func() -> void:
+				_start(6, true)
+				_only("schlauch")
+				main.has_rattle = false
+				_place(20, 6)
+				main.level.windeln[0].global_position = main.luna.global_position + Vector3(0.8, 0, 0)
+				main.luna_kick()
+				main.level.windeln[0].stun = 0.0
+				main.luna_kick(),
+			"check": func() -> bool: return main.level.windeln.is_empty()},
+		{"name": "Goldener Schnuller wird gezählt", "frames": 70, "press": ["move_forward"],
+			"setup": func() -> void: _start(0); _place(19, 1),
+			"check": func() -> bool: return main.gold_found.has(0) and main.gold_found.size() == 1},
+		{"name": "Nach einem Neustart liegt er nicht nochmal da", "frames": 2, "press": [],
+			"setup": func() -> void: main._restart_level(),
+			"check": func() -> bool:
+				for pk in main.level.pickups:
+					if pk.kind == "*":
+						return false
+				return main.gold_found.size() == 1 and main.gold_total() == 7},
 	]
 
 

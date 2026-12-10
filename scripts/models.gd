@@ -265,6 +265,7 @@ const ENEMY_MODELS := {
 	"windel": ["windel", 0.45], "stinke": ["windel", 0.45], "koenig": ["windelkoenig", 0.8],
 	"strampler": ["strampler", 0.6], "socke": ["stinkesocke", 0.5],
 	"staubball": ["staubball", 0.65], "staubchen": ["staubball", 0.32],
+	"hummel": ["hummel", 0.42], "schlauch": ["gartenschlauch", 0.6],
 }
 
 
@@ -752,6 +753,9 @@ static func quest_item(item: String, size: float = 0.25) -> Node3D:
 	match item:
 		"tennisball":
 			part(n, sphere(size * 0.4), Color("d8f046"), Vector3(0, size * 0.4, 0))
+		"haselnuss":
+			part(n, sphere(size * 0.4), Color("9a6a3a"), Vector3(0, size * 0.4, 0), Vector3.ZERO, Vector3(1, 1.15, 1))
+			part(n, sphere(size * 0.3), Color("e8d3a8"), Vector3(0, size * 0.72, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
 		"halstuch":
 			part(n, box(Vector3(size, 0.04, size * 0.6)), Color("d83a3a"), Vector3(0, 0.02, 0))
 		_:
@@ -805,3 +809,94 @@ static func heart_mesh(size: float, color: Color) -> Node3D:
 	holder.add_child(csg)
 	csg.position.z = size * 0.125
 	return holder
+
+
+# --- Garten -------------------------------------------------------------------------------
+
+## Apfelbaum (etwa 3 m hoch). seed_value dreht und skaliert ihn leicht, damit nicht alle gleich aussehen.
+static func tree(seed_value: int) -> Node3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var height := rng.randf_range(2.7, 3.3)
+	var m := load_model("baum", height)
+	var n: Node3D = m
+	if n == null:
+		n = Node3D.new()
+		part(n, cyl(0.12, 0.18, 1.4), Color("7a5232"), Vector3(0, 0.7, 0))
+		part(n, sphere(1.0), Color("4f9a3e"), Vector3(0, 2.0, 0), Vector3.ZERO, Vector3(1, 0.85, 1))
+		for i in 6:
+			var a := TAU * i / 6.0
+			part(n, sphere(0.07), Color("d8342c"), Vector3(cos(a) * 0.85, 1.9 + (i % 2) * 0.3, sin(a) * 0.85))
+	n.rotation.y = rng.randf() * TAU
+	return n
+
+
+static func flowerbed() -> Node3D:
+	var m := load_model_fit("blumenbeet", Vector3(1.1, 0.7, 1.1))
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(Vector3(1.1, 0.25, 1.1)), Color("8a5a32"), Vector3(0, 0.125, 0))
+	part(n, box(Vector3(1.0, 0.05, 1.0)), Color("4a3424"), Vector3(0, 0.26, 0))
+	var colors := [Color("f2607a"), Color("ffd24a"), Color("ffffff"), Color("b77ae0")]
+	for i in 9:
+		var p := Vector3((i % 3 - 1) * 0.3, 0.45, (i / 3 - 1) * 0.3)
+		part(n, cyl(0.01, 0.01, 0.2), Color("3f8a35"), p - Vector3(0, 0.1, 0))
+		part(n, sphere(0.06), colors[i % colors.size()], p + Vector3(0, 0.02, 0))
+	return n
+
+
+## Rasensprenger: nur der Sockel, der drehende Arm mit den Strahlen kommt aus sprinkler.gd.
+static func sprinkler() -> Node3D:
+	var m := load_model("rasensprenger", 0.35)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, cyl(0.16, 0.2, 0.08), Color("3f9a4a"), Vector3(0, 0.04, 0))
+	part(n, cyl(0.03, 0.03, 0.22), Color("f2c94c"), Vector3(0, 0.18, 0))
+	part(n, capsule(0.025, 0.4), Color("f2c94c"), Vector3(0, 0.3, 0), Vector3(0, 0, PI * 0.5))
+	return n
+
+
+static func mower() -> Node3D:
+	var m := load_model("maehroboter", 0.75, 3)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, cyl(0.32, 0.36, 0.2), Color("f2f2ee"), Vector3(0, 0.14, 0), Vector3.ZERO, Vector3(1, 1, 1.25))
+	part(n, box(Vector3(0.3, 0.02, 0.18)), Color("2a3a2a"), Vector3(0, 0.25, -0.1))
+	for side in [-1.0, 1.0]:
+		part(n, sphere(0.025), Color("7cf07c"), Vector3(side * 0.06, 0.265, -0.12))
+		part(n, cyl(0.08, 0.08, 0.05), Color("2a2a2a"), Vector3(side * 0.33, 0.08, 0.15), Vector3(0, 0, PI * 0.5))
+	return n
+
+
+## Haselnuss: kleines Eichhoernchen, sitzt aufrecht (etwa 0.55 m hoch, Spielzeug-Massstab)
+static func squirrel() -> Node3D:
+	var m := load_model("eichhoernchen", 0.55)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	var fur := Color("c8642a")
+	part(n, sphere(0.15), fur, Vector3(0, 0.15, 0), Vector3.ZERO, Vector3(1, 1.2, 1))
+	part(n, sphere(0.1), fur, Vector3(0, 0.38, -0.03))
+	part(n, capsule(0.09, 0.45), fur.lightened(0.1), Vector3(0, 0.3, 0.17), Vector3(-0.3, 0, 0))
+	for side in [-1.0, 1.0]:
+		part(n, sphere(0.03), fur.darkened(0.2), Vector3(side * 0.06, 0.48, -0.02))
+		part(n, sphere(0.018), Color("1e1a1a"), Vector3(side * 0.04, 0.4, -0.12))
+	return n
+
+
+## Goldener Schnuller: Sammelstueck, einer pro Level
+static func gold_pacifier() -> Node3D:
+	var m := load_model("goldener_schnuller", 0.2, 3)
+	if m == null:
+		m = pacifier()
+		_tint(m, Color("ffd34a"))
+	var light := OmniLight3D.new()
+	light.light_color = Color("ffe08a")
+	light.light_energy = 0.8
+	light.omni_range = 1.4
+	light.position.y = 0.2
+	m.add_child(light)
+	return m

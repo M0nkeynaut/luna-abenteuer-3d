@@ -1,12 +1,16 @@
 class_name NPC
 extends Node3D
-## Figur mit Aufgabe: Woelkchen (Bernhardiner-Pluesch) oder Luni (grosser, etwas aelterer Pluesch-Labrador).
+## Figur mit Aufgabe: Woelkchen (Bernhardiner-Pluesch), Luni (grosser, etwas aelterer Pluesch-Labrador)
+## oder Haselnuss (Eichhoernchen im Garten).
 ## Kommt Luna nah heran, erzaehlt die Figur ihre Aufgabe. Bringt Luna den gesuchten Gegenstand,
 ## bedankt sie sich und gibt eine Belohnung. Luni kommt danach als Begleiter mit.
 
 const Models := preload("res://scripts/models.gd")
 const TALK_RADIUS := 1.9
 const FOLLOW_SPEED := 1.7
+## Hoehe des Namensschilds und der Sprechblase ueber dem Boden
+const TAG_HEIGHT := {"Luni": 1.0, "Wölkchen": 1.65, "Haselnuss": 0.8}
+const TALK_HEIGHT := {"Luni": 1.15, "Wölkchen": 1.9, "Haselnuss": 0.95}
 
 var who := "Luni"
 var game: Node
@@ -22,7 +26,13 @@ var talk_cd := 0.0
 func setup(w: String, g: Node) -> void:
 	who = w
 	game = g
-	model = Models.luni() if w == "Luni" else Models.woelkchen()
+	match w:
+		"Luni":
+			model = Models.luni()
+		"Haselnuss":
+			model = Models.squirrel()
+		_:
+			model = Models.woelkchen()
 	add_child(model)
 	tag = Label3D.new()
 	tag.text = w
@@ -31,7 +41,7 @@ func setup(w: String, g: Node) -> void:
 	tag.pixel_size = 0.005
 	tag.outline_size = 10
 	tag.modulate = Color("ffe1a8")
-	tag.position.y = 1.0 if w == "Luni" else 1.65
+	tag.position.y = TAG_HEIGHT.get(w, 1.2)
 	tag.visibility_range_begin = 1.2
 	add_child(tag)
 
@@ -66,7 +76,7 @@ func _process(delta: float) -> void:
 
 ## Hoehe der Sprechblase ueber dem Boden
 func talk_height() -> float:
-	return 1.15 if who == "Luni" else 1.9
+	return TALK_HEIGHT.get(who, 1.5)
 
 
 ## Luni laeuft hinter Luna her (nach erledigter Aufgabe).

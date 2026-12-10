@@ -10,8 +10,9 @@ const STATS := {
 	"windel": [1, 1.0, 0.22, 0.55], "stinke": [2, 0.85, 0.22, 0.55], "koenig": [3, 0.6, 0.38, 0.75],
 	"strampler": [2, 0.8, 0.26, 0.6], "socke": [1, 1.3, 0.2, 0.5],
 	"staubball": [2, 0.9, 0.3, 0.6], "staubchen": [1, 1.2, 0.16, 0.45],
+	"hummel": [1, 1.25, 0.2, 0.55], "schlauch": [2, 0.75, 0.26, 0.6],
 }
-const GROUND_KINDS := ["strampler", "socke", "staubball", "staubchen"]
+const GROUND_KINDS := ["strampler", "socke", "staubball", "staubchen", "schlauch"]
 const ROLLING_KINDS := ["staubball", "staubchen"]
 
 var kind := "windel"
@@ -178,6 +179,16 @@ func _animate_body(_delta: float) -> void:
 		"staubball", "staubchen":
 			facing.position.y = absf(sin(t * 6.0)) * 0.03
 			roll_pivot.rotation.x = -roll
+		"hummel":
+			# fliegt hoeher als die Windeln und brummt hin und her
+			model.position.y = 0.45 + sin(t * 5.0) * 0.08
+			model.position.x = sin(t * 3.1) * 0.05
+			model.rotation.z = sin(t * 11.0) * 0.12
+		"schlauch":
+			# schlaengelt sich am Boden
+			model.position.y = 0.02
+			model.rotation.z = sin(t * 6.0) * 0.15
+			model.scale = Vector3(1.0 + sin(t * 6.0) * 0.06, 1.0, 1.0 - sin(t * 6.0) * 0.06)
 		_:
 			model.position.y = 0.2 + sin(t * 3.0) * 0.06
 			model.rotation.z = sin(t * 2.2) * 0.1

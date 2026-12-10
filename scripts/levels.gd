@@ -25,6 +25,19 @@ extends RefCounted
 ##   3  dreckiger Strampler   4  Stinkesocke
 ##   5  Staubball (zerfaellt in zwei kleine)   6  kleiner Staubball
 ##
+##   *  goldener Schnuller (einer pro Level, gut versteckt, wird ueber das ganze Spiel gezaehlt)
+##
+## Draussen (Garten, "outdoor": true)
+##   ,  Wiese             =  Gartenweg           h  Hauswand
+##   #  Hecke             y  Baum                f  Blumenbeet
+##   p  Rasensprenger     O  Maehroboter (faehrt hin und her, Richtung in "dirs")
+##   C  Eichhoernchen Haselnuss (Aufgabe)        7  Hummel           8  Gartenschlauch
+##   _  Picknickdecke (mit "rug": "picknick")
+##
+## Aufgaben: "count" = so viele Q-Felder muss Luna sammeln, bevor sie abgeben kann.
+## "required": true = ohne erledigte Aufgabe zaehlt das Ziel nicht ("blocked" ist der Hinweis dazu).
+## "no_dog": true = in diesem Level taucht kein Wachhund auf.
+##
 ## "heights": Hoehenkarte (Ziffer x STEP Meter), "raise": Rechtecke [x0, y0, x1, y1, Ziffer].
 ## Treppenfelder T bekommen ihre Hoehe aus den Feldern ober- und unterhalb der Treppe.
 
@@ -50,7 +63,7 @@ const LEVELS := [
 		"raise": [[3, 13, 4, 13, 1]],
 		"map": [
 			"######################",
-			"#bb....#~~~~~~#;;;;;;#",
+			"#bb....#~~~~~~#;;;;;*#",
 			"#bbL...#~aa~~~#j;;;;j#",
 			"#......#~~~~R~#;;;W;;#",
 			"#..F...#~~w~~~#j;;;;j#",
@@ -99,7 +112,7 @@ const LEVELS := [
 			"#...........r........#",
 			"#.6......tt.......S.B#",
 			"#.........tt....5....#",
-			"#k..................k#",
+			"#k*.................k#",
 			"EL.kk.......F......kk#",
 			"######################",
 		],
@@ -121,7 +134,7 @@ const LEVELS := [
 		"map": [
 			"################",
 			"#kk...6....r.U.#",
-			"#k.........rr..#",
+			"#k*........rr..#",
 			"#...5.....6....#",
 			"#....kk........#",
 			"#.6........5...#",
@@ -154,7 +167,7 @@ const LEVELS := [
 			"##TT###TT###TT###TT###",
 			"##..###GG###..###GG###",
 			"#.........#..........#",
-			"#.F..6....#....w..F..#",
+			"#*F..6....#....w..F..#",
 			"#....i....#...i......#",
 			"######################",
 		],
@@ -212,7 +225,7 @@ const LEVELS := [
 			"#:::3:::D.H.....i....N.#",
 			"###:#####.........P....#",
 			"#:::::::####d###########",
-			"#m:m::4:#;;;;;;vvvv;;;;#",
+			"#m*m::4:#;;;;;;vvvv;;;;#",
 			"#:::i:::#;;;;;;;;;;;;;;#",
 			"#:3:::3:#;;;;;;w;;;;oo;#",
 			"#Y::4:::#;;F;;;;;;;;;;;#",
@@ -239,13 +252,14 @@ const LEVELS := [
 			"thanks": "Da ist sie ja, auf dem Couchtisch! Danke, Luna. Jetzt komm kuscheln!",
 			"reward": "kuscheln",
 			"required": true,
+			"blocked": "Kuscheln gern, aber zuerst muss die Fernbedienung zurück auf den Couchtisch!",
 		},
 		"rug": "puzzle",
 		"wall": Color("efcf96"),
 		"o_style": "sofa",
 		"map": [
 			"######################",
-			"#zzzzz...#....oooo...#",
+			"#zzzzz..*#....oooo...#",
 			"#........#.....VV....#",
 			"#...cc...#...______..#",
 			"#...cc...d...__1Z2_..#",
@@ -258,6 +272,59 @@ const LEVELS := [
 			"#.S......tt.....F....#",
 			"#....................#",
 			"######################",
+		],
+	},
+	{
+		"name": "Der Garten",
+		"floor": "Am nächsten Morgen",
+		"start_yaw": 180.0,
+		"intro": "Die Sonne scheint, die Vögel zwitschern. Mama und Papa frühstücken im Garten auf der Picknickdecke. Unter dem Apfelbaum sitzt Haselnuss, ein kleines Eichhörnchen, und sieht ganz traurig aus.",
+		"tips": [
+			"Haselnuss hat ihre fünf Nüsse verloren. Sie liegen überall im Garten.",
+			"Rasensprenger drehen sich. Wer im Wasserstrahl steht, wird nass und verliert ein Herz.",
+			"Der Mähroboter fährt seine Bahn. Warte, bis er vorbei ist!",
+			"Hummeln und der freche Gartenschlauch lassen sich wegstrampeln.",
+			"Erst mit allen Nüssen für Haselnuss geht es zu Mama und Papa.",
+		],
+		"quest": {
+			"giver": "Haselnuss",
+			"item": "haselnuss",
+			"count": 5,
+			"item_name": "die fünf Nüsse",
+			"task": "Fünf Nüsse für Haselnuss sammeln",
+			"ask": "Hallo Luna! Der Wind hat meine Wintervorräte im ganzen Garten verstreut. Fünf Nüsse waren es. Sammelst du sie für mich?",
+			"thanks": "Alle fünf! Du bist die Beste, Luna. Jetzt habe ich genug für den Winter. Schnell, deine Mama und dein Papa warten schon!",
+			"reward": "herz",
+			"required": true,
+			"blocked": "Komm erst mal her, Luna! Aber hat Haselnuss nicht ihre Nüsse verloren? Hilf ihr zuerst!",
+			"blocked_by": "Mama",
+		},
+		"outdoor": true,
+		"light": "day",
+		"no_dog": true,
+		"rug": "picknick",
+		"wall": Color("e9dcc4"),
+		"dirs": {"O": Vector2i(1, 0)},
+		"map": [
+			"hhhhhhhhhhhEhhhhhhhhhhhhhh",
+			"#ff,,,,,,,=L=,,,,,,,,,,ff#",
+			"#,,,,,,,,,===,,,,,,,,,,,,#",
+			"#,,y,,,,7,,=,,,,,,p,,,y,,#",
+			"#,,,,,,,,,,=,,,,,,,,,,,Q,#",
+			"#,Q,,p,,,,,=,,,,,,,,,,,,,#",
+			"#,,,,,,,,,,=======,,,8,,,#",
+			"#,F,,y,,,,,,,,,,=,,,,,,,,#",
+			"#,,,,,,,,,,,,,,,=,,,yC,,,#",
+			"#,,O,,,,,,,,,,,,=,,,,,,,,#",
+			"#,,,,,8,,,,,,,,,=,,,,,,F,#",
+			"#ff,,,,,,y,,,,,,=,,,,,,,,#",
+			"#,,,,,,,,,,,,,,,=,,___,,,#",
+			"#,Q,,7,,,,,,,,,,===1Z2,Q,#",
+			"#,,,,,,,,,,,,,,,,,,___,,,#",
+			"#,y,,,,,,,,cc,,,,,,,,,,,,#",
+			"#*,,,,,,,,,cc,,,f,,,,,,ff#",
+			"#,,,,,,,Q,,,,,,,,,,,,,p,y#",
+			"##########################",
 		],
 	},
 ]

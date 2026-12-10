@@ -1,7 +1,7 @@
 extends Node3D
 ## Lunas grosses Abenteuer 3D: Spielablauf, Eingabe, Regeln.
 ##
-## Luna krabbelt in Echtzeit durch vier Levels. Der Bauch wird mit der Zeit leer,
+## Luna krabbelt in Echtzeit durchs Haus und am naechsten Morgen in den Garten. Der Bauch wird mit der Zeit leer,
 ## Windeln kosten Herzen, und wenn Mama oder Papa sie entdecken, geht es zurueck ins Bett.
 
 const LevelScript := preload("res://scripts/level.gd")
@@ -12,6 +12,7 @@ const CameraRig := preload("res://scripts/camera_rig.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const Models := preload("res://scripts/models.gd")
 const Layers := preload("res://scripts/props.gd")
+const UpdaterScript := preload("res://scripts/updater.gd")
 
 const MAX_HUNGER := 60.0
 const HUNGER_RATE := 0.7        # pro Sekunde
@@ -33,6 +34,7 @@ var level: Node3D
 var luna: Luna
 var rig: Node3D
 var hud: Control
+var updater: Node
 
 var hearts := START_HEARTS
 var hunger := MAX_HUNGER
@@ -47,6 +49,8 @@ var decke_at_start := false
 var has_star := false           # Leuchtstern von Woelkchen
 var star_at_start := false
 var carrying := ""              # Gegenstand der Aufgabe, den Luna gerade traegt
+var quest_have := 0             # bei Aufgaben mit "count": so viele hat Luna schon gesammelt
+var gold_found: Dictionary = {} # Levels, in denen Luna den goldenen Schnuller gefunden hat (ganzes Spiel)
 var quest_done := false
 var quest_asked := false
 var companion: Node3D           # Luni, wenn er Luna begleitet
@@ -80,6 +84,8 @@ func _ready() -> void:
 	_setup_input()
 	rig = CameraRig.new()
 	add_child(rig)
+	updater = UpdaterScript.new()
+	add_child(updater)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = HudScript.new()
@@ -148,6 +154,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				var k := (event as InputEventKey).physical_keycode
 				if k >= KEY_1 and k < KEY_1 + LevelData.LEVELS.size():
 					start_game(k - KEY_1)
+				elif k == KEY_U:
+					updater.act()
 		State.INTRO:
 			if event.is_action_pressed("confirm") or click:
 				_begin_play()
@@ -211,9 +219,10 @@ func _load_level(i: int) -> void:
 	has_star = star_at_start
 	if has_star:
 		luna.add_star()
-	if level.light_mode != "night":
+	if level.light_mode in ["dim", "dark"]:
 		luna.add_nightlight(level.light_mode == "dark", has_star)
 	carrying = ""
+	quest_have = 0
 	quest_done = false
 	quest_asked = false
 	companion = null
@@ -229,7 +238,8 @@ func _load_level(i: int) -> void:
 func _show_title() -> void:
 	state = State.TITLE
 	_load_level(LevelData.LEVELS.size() - 1)
-	rig.show_orbit(level.goal_center + Vector3(0, 0, 0.6), 6.5, 3.2)
+	# Draussen enger kreisen, damit die Kamera nicht hinter die Hecke faehrt
+	rig.show_orbit(level.goal_center + Vector3(0, 0, 0.6), 5.0 if level.outdoor else 6.5, 3.6 if level.outdoor else 3.2)
 	luna.global_position = level.goal_center + Vector3(0, 0, 1.4)
 
 
@@ -240,6 +250,7 @@ func start_game(from_level: int = 0) -> void:
 	luzie_at_start = from_level > 2
 	decke_at_start = from_level > 4
 	star_at_start = from_level > 1
+	gold_found = {}
 	_load_level(from_level)
 	state = State.INTRO
 
@@ -371,6 +382,17 @@ func _tick_hunger(delta: float) -> void:
 			hurt("Luna hat Hunger und weint! Schnell ein Fläschchen finden!")
 
 
+## Anzahl Levels mit einem goldenen Schnuller (fuer die Anzeige "gefunden / moeglich").
+func gold_total() -> int:
+	var n := 0
+	for lv in LevelData.LEVELS:
+		for line in lv["map"]:
+			if (line as String).contains("*"):
+				n += 1
+				break
+	return n
+
+
 # --- Regeln -----------------------------------------------------------------------------
 
 func tell(msg: String) -> void:
@@ -428,6 +450,10 @@ func windel_hits(w: Node3D) -> void:
 			hurt("Die Stinkesocke wedelt Luna ihren Mief um die Nase!")
 		"staubball", "staubchen":
 			hurt("Hatschi! Ein Staubball pustet Luna Staub in die Nase.")
+		"hummel":
+			hurt("Bsss! Die Hummel brummt Luna um die Ohren und pikst!")
+		"schlauch":
+			hurt("Der freche Gartenschlauch spritzt Luna nass!")
 		_:
 			hurt("Eine Windel klatscht gegen Luna. Bäh!")
 
@@ -438,6 +464,7 @@ const ENEMY_NAMES := {
 	"koenig": ["den Windelkönig", "Der Windelkönig"], "strampler": ["den dreckigen Strampler", "Der Strampler"],
 	"socke": ["die Stinkesocke", "Die Stinkesocke"], "staubball": ["den Staubball", "Der Staubball"],
 	"staubchen": ["das Staubbällchen", "Das Staubbällchen"],
+	"hummel": ["die Hummel", "Die Hummel"], "schlauch": ["den Gartenschlauch", "Der Gartenschlauch"],
 }
 
 
@@ -542,14 +569,24 @@ func pick_up(p: Node3D) -> void:
 			bubble(pos, "Luzie!", Color("c0548a"))
 			tell("Da ist Luzie! Luna drückt ihren Kuschelhund ganz fest. Jetzt wieder runter!")
 		"Q":
-			carrying = quest_item()
-			luna.carry(carrying)
 			var q := quest()
 			bubble(pos, "Gefunden!", Color("3f6fa0"))
-			if q.has("target"):
+			# Aufgaben mit "count" (Nuesse): erst wenn alle gesammelt sind, traegt Luna sie zur Figur.
+			var need: int = q.get("count", 1)
+			quest_have += 1
+			if quest_have >= need:
+				carrying = quest_item()
+				luna.carry(carrying)
+			if quest_have < need:
+				tell("Noch eine gefunden! (%d/%d)" % [quest_have, need])
+			elif q.has("target"):
 				tell("Luna hat %s. Jetzt ab damit auf den Couchtisch!" % q["item_name"])
 			else:
 				tell("Luna hat %s! Jetzt zurück zu %s." % [q["item_name"], q["giver"]])
+		"*":
+			gold_found[level_index] = true
+			bubble(pos, "Gold!", Color("c08a10"))
+			tell("Ein goldener Schnuller! Luna hat schon %d von %d gefunden." % [gold_found.size(), gold_total()])
 		"Y":
 			has_decke = true
 			bubble(pos, "Meine Decke!", Color("3f6fa0"))
@@ -585,10 +622,16 @@ func reach_exit() -> void:
 func reach_goal() -> void:
 	if state != State.PLAY:
 		return
-	if quest().get("required", false) and not quest_done:
-		say(level.sitters.get("Papa"), "Papa", "Kuscheln gern, aber zuerst muss die Fernbedienung zurück auf den Couchtisch!", 1.5)
+	var q := quest()
+	if q.get("required", false) and not quest_done:
+		var who: String = q.get("blocked_by", "Papa")
+		say(level.sitters.get(who), who, q.get("blocked", "Erst die Aufgabe erledigen!"), 1.5)
 		return
 	sparkle(level.goal_center + Vector3(0, 0.8, 0))
+	if level_index + 1 < LevelData.LEVELS.size():
+		# Kuscheln im Wohnzimmer: Luna schlaeft ein, weiter geht es am naechsten Morgen.
+		_start_event("Mama! Papa! Luna ist da!\nSie kuschelt sich ganz fest an die beiden und schläft ein ...\n\nAm nächsten Morgen ...", "next", 4.0)
+		return
 	_start_event("Mama! Papa! Luna ist da!", "win", 1.8)
 
 
@@ -634,8 +677,10 @@ func quest_deliver(npc: Node3D) -> void:
 			has_star = true
 			luna.add_star()
 			hearts = mini(hearts + 1, MAX_HEARTS)
-			if level.light_mode != "night":
+			if level.light_mode in ["dim", "dark"]:
 				luna.add_nightlight(level.light_mode == "dark", true)
+		"herz":
+			hearts = mini(hearts + 1, MAX_HEARTS)
 		"begleiter":
 			npc.following = true
 			companion = npc
@@ -673,7 +718,7 @@ func say(node: Node3D, who: String, text: String, height: float = 1.6) -> void:
 # --- Wachhund ---------------------------------------------------------------------------------
 
 func _tick_dog(delta: float) -> void:
-	if dog_done:
+	if dog_done or LevelData.LEVELS[level_index].get("no_dog", false):
 		return
 	dog_timer -= delta
 	if dog_timer > 0.0:
@@ -707,6 +752,24 @@ func dog_alarm(d: Node3D) -> void:
 	stats["erwischt"] += 1
 	say(d, "Wachhund", "WUFF! WUFF! WUFF!", 1.0)
 	_start_event("Der Wachhund bellt Alarm!\nMama und Papa wachen auf: Ab ins Bett, Luna!", "restart", 2.8)
+
+
+# --- Garten: Rasensprenger und Maehroboter ---------------------------------------------------
+
+func splash(sprinkler: Node3D) -> void:
+	if state != State.PLAY:
+		return
+	luna.knockback(luna.global_position - sprinkler.global_position)
+	bubble(luna.global_position + Vector3(0, 0.7, 0), "Platsch!", Color("2f7fc0"))
+	hurt("Platsch! Der Rasensprenger macht Luna klitschnass.")
+
+
+func mower_hits(mower: Node3D) -> void:
+	if state != State.PLAY:
+		return
+	luna.knockback(luna.global_position - mower.global_position)
+	bubble(luna.global_position + Vector3(0, 0.7, 0), "Brumm!", Color("3f8a35"))
+	hurt("Brumm! Der Mähroboter schubst Luna ins Gras.")
 
 
 # --- Effekte -------------------------------------------------------------------------------
