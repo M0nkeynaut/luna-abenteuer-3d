@@ -305,20 +305,26 @@ func _show_win() -> void:
 	level.windeln.clear()
 	for tag in get_tree().get_nodes_in_group("namensschild"):
 		tag.visible = false
-	luna.global_position = level.goal_center
+	var spot: Vector3 = level.goal_center
+	# Am Teich endet alles in der Haengematte: Luna liegt oben drin
+	if level.hammock_node != null:
+		var box: AABB = Models.measure(level.hammock_node)
+		spot = level.hammock_node.global_position + Vector3(0, box.position.y + box.size.y * 0.5, 0)
+		luna.set_physics_process(false)
+	luna.global_position = spot
 	luna.yaw = 0.0
 	luna.velocity = Vector3.ZERO
 	# Luzie und die Schmusedecke kuscheln mit
 	var deck := Models.blanket(0.9)
-	deck.position = level.goal_center + Vector3(0, 0.0, 0.25)
+	deck.position = spot + Vector3(0, 0.0, 0.25)
 	level.add_child(deck)
 	var dog := Models.luzie(0.34)
-	dog.position = level.goal_center + Vector3(0.28, 0.05, -0.2)
+	dog.position = spot + Vector3(0.28, 0.05, -0.2)
 	dog.rotation.y = PI * 0.15
 	level.add_child(dog)
 	if luna.luzie_node != null:
 		luna.luzie_node.visible = false
-	rig.show_orbit(level.goal_center, 3.0, 1.6)
+	rig.show_orbit(spot, 3.4 if level.hammock_node != null else 3.0, 1.6)
 
 
 func _process(delta: float) -> void:
@@ -459,10 +465,19 @@ func windel_hits(w: Node3D) -> void:
 			hurt("Der freche Gartenschlauch spritzt Luna nass!")
 		"matsch":
 			hurt("Platsch! Das Matschmonster klatscht Luna einen Matschfleck aufs Strampelhöschen!")
+		"blase":
+			hurt("Plopp! Eine Seifenblase zerplatzt an Lunas Nase. Das brennt in den Augen!")
+		"muecke":
+			hurt("Bsss ... pieks! Eine Mücke sticht Luna. Das juckt!")
 		"ameise":
 			hurt("Autsch! Die Ameise zwickt Luna in den Zeh!")
 		_:
 			hurt("Eine Windel klatscht gegen Luna. Bäh!")
+	# Seifenblasen zerplatzen bei der Beruehrung
+	if w.kind == "blase" and is_instance_valid(w):
+		level.windeln.erase(w)
+		poof(w.global_position + Vector3(0, 0.4, 0))
+		w.queue_free()
 
 
 ## Name eines Gegners fuer Meldungen (mit Artikel im Akkusativ / Nominativ).
@@ -473,6 +488,7 @@ const ENEMY_NAMES := {
 	"staubchen": ["das Staubbällchen", "Das Staubbällchen"],
 	"hummel": ["die Hummel", "Die Hummel"], "schlauch": ["den Gartenschlauch", "Der Gartenschlauch"],
 	"matsch": ["das Matschmonster", "Das Matschmonster"], "ameise": ["die Ameise", "Die Ameise"],
+	"blase": ["die Seifenblase", "Die Seifenblase"], "muecke": ["die Mücke", "Die Mücke"],
 }
 
 
@@ -650,6 +666,22 @@ func reach_exit() -> void:
 	if level_index + 1 >= LevelData.LEVELS.size():
 		reach_goal()
 		return
+	# Pflicht-Aufgaben ohne Kuschelplatz (z. B. Bad): erst erledigen, dann weiter
+	var q := quest()
+	if q.get("required", false) and not quest_done and not LevelData.LEVELS[level_index].get("goal_required", false):
+		var giver_node: Node3D = null
+		for n in level.npcs:
+			if is_instance_valid(n) and n.who == q["giver"]:
+				giver_node = n
+		if giver_node != null:
+			say(giver_node, q["giver"], q.get("blocked", "Erst die Aufgabe erledigen!"), giver_node.talk_height())
+		else:
+			tell(q.get("blocked", "Erst die Aufgabe erledigen!"))
+		return
+	var exit_txt: String = LevelData.LEVELS[level_index].get("exit_text", "")
+	if exit_txt != "":
+		_start_event(exit_txt, "next", 3.5)
+		return
 	_start_event("Geschafft! Luna krabbelt weiter ...", "next", 1.8)
 
 
@@ -703,6 +735,12 @@ func ground_speed(pos: Vector3, dir: Vector3) -> float:
 				return 1.0
 			say_once("matsch", "Igitt, Matsch! Luna kommt kaum voran. Vielleicht hilft ein Eimer Sand?")
 			return 0.3
+		"/":
+			say_once("kabel", "Kabelsalat! Luna verheddert sich und kommt nur langsam voran.")
+			return 0.45
+		"-":
+			say_once("nass", "Huch, die Fliesen sind nass! Luna rutscht.")
+			return 1.35
 		"u":
 			# Rutsche: hinunter (nach Sueden, +z) mit Schwung, hinauf geht es kaum
 			if dir.z > 0.3:
@@ -710,6 +748,13 @@ func ground_speed(pos: Vector3, dir: Vector3) -> float:
 				return 2.6
 			return 0.35
 	return 1.0
+
+
+## Wie gut Luna auf ihrem Feld greift (wie schnell sie Tempo und Richtung aendern kann).
+func ground_grip(pos: Vector3) -> float:
+	if level != null and level.tile_at(pos) == "-":
+		return 1.4
+	return 12.0
 
 
 func companion_node() -> Node3D:
@@ -748,6 +793,14 @@ func quest_deliver(npc: Node3D) -> void:
 				luna.add_nightlight(level.light_mode == "dark", true)
 		"herz":
 			hearts = mini(hearts + 1, MAX_HEARTS)
+		"roboter_aus":
+			# Knöpfchen schaltet per Funk die Saugroboter aus und kommt mit
+			for r in level.robots:
+				r.switch_off()
+			npc.following = true
+			companion = npc
+			npc.glow()
+			tell("Knöpfchen schaltet die Saugroboter aus! Jetzt kann Luna in Ruhe weiter.")
 		"eimer":
 			has_eimer = true
 			luna.carry("eimer")
@@ -841,6 +894,20 @@ func swing_hits(_swing: Node3D, dir: Vector3) -> void:
 	luna.knockback(dir)
 	bubble(luna.global_position + Vector3(0, 0.7, 0), "Schwups!", Color("e8463c"))
 	hurt("Schwups! Die Schaukel schubst Luna um. Warte, bis sie oben ist!")
+
+
+## Der Saugroboter hat Luna entdeckt: er schiebt sie zurueck an den Start (kein Herz weg).
+func robot_caught(robot: Node3D) -> void:
+	if state != State.PLAY:
+		return
+	say(robot, "Saugroboter", "Piep piep! Hindernis erkannt. Bitte zurück zum Start!", 0.8)
+	bubble(luna.global_position + Vector3(0, 0.7, 0), "Piep!", Color("2f9fd0"))
+	tell("Der Saugroboter hat Luna entdeckt und schiebt sie zurück an den Anfang. Schleichen hilft!")
+	stats["erwischt"] = stats.get("erwischt", 0) + 1
+	fade = 1.0
+	luna.global_position = level.luna_start
+	luna.velocity = Vector3.ZERO
+	luna.move_vel = Vector3.ZERO
 
 
 func mower_hits(mower: Node3D) -> void:

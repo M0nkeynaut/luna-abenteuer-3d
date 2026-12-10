@@ -305,7 +305,7 @@ func _initialize() -> void:
 				for pk in main.level.pickups:
 					if pk.kind == "*":
 						return false
-				return main.gold_found.size() == 1 and main.gold_total() == 9},
+				return main.gold_found.size() == 1 and main.gold_total() == 12},
 		# --- Etappe 2: Spielplatz (Level 8) ---
 		{"name": "Spielplatz: Hüpfer erzählt von der Schaufel", "frames": 20, "press": [],
 			"setup": func() -> void: _start(7); _place(3, 4),
@@ -402,14 +402,105 @@ func _initialize() -> void:
 				_snail().path_i = _snail().escort_path.size()
 				main.luna.global_position = _snail().global_position + Vector3(0.6, 0.1, 0),
 			"check": func() -> bool: return main.quest_done and main.hearts == 4 and _said("Schnecki")},
-		{"name": "Danach Picknickdecke: gewonnen", "frames": 90, "press": ["move_right"],
+		{"name": "Danach Picknickdecke: weiter ins Badezimmer", "frames": 90, "press": ["move_right"],
 			"setup": func() -> void: _place(20, 12),
-			"check": func() -> bool: return main.state == EVENT and main.event_action == "win"},
+			"check": func() -> bool: return main.state == EVENT and main.event_action == "next"},
 		{"name": "Schnecki findet einen Weg um die Beete herum", "frames": 1, "press": [],
 			"setup": func() -> void: _start(8),
 			"check": func() -> bool:
 				var path: Array = main.level.find_path(_snail().global_position, main.level.salad_pos)
 				return path.size() >= 18 and path[path.size() - 1].distance_to(main.level.salad_pos) < 1.0},
+		# --- Etappe 3: Badezimmer (Level 10) ---
+		{"name": "Bad: Kapitän Quietsch erzählt vom Stöpsel", "frames": 20, "press": [],
+			"setup": func() -> void: _start(9); _place(16, 5),
+			"check": func() -> bool: return main.quest_asked and _said("Kapitän Quietsch")},
+		{"name": "Bad: ohne Stöpsel geht es nicht hinaus", "frames": 60, "press": ["move_right"],
+			"setup": func() -> void: _start(9); _place(18, 11),
+			"check": func() -> bool: return main.state == PLAY and _said("Kapitän Quietsch")},
+		{"name": "Bad: Stöpsel zu Quietsch, ein Herz extra", "frames": 20, "press": [],
+			"setup": func() -> void: _start(9); main.carrying = "stoepsel"; _place(16, 5),
+			"check": func() -> bool: return main.quest_done and main.hearts == 4},
+		{"name": "Bad: danach führt der Ausgang in den Gaming-Raum", "frames": 60, "press": ["move_right"],
+			"setup": func() -> void: _place(18, 11),
+			"check": func() -> bool: return main.state == EVENT and main.event_action == "next"},
+		{"name": "Bad: auf nassen Fliesen rutscht Luna weiter", "frames": 12, "press": [],
+			"setup": func() -> void: _start(9); _place(12, 4); main.luna.move_vel = Vector3(0, 0, 1.5),
+			"check": func() -> bool: return main.luna.move_vel.length() > 0.8},
+		{"name": "Bad: auf trockenen Fliesen bleibt Luna gleich stehen", "frames": 12, "press": [],
+			"setup": func() -> void: _start(9); _place(6, 2); main.luna.move_vel = Vector3(0, 0, 1.5),
+			"check": func() -> bool: return main.luna.move_vel.length() < 0.2},
+		{"name": "Bad: Seifenblase platzt beim Strampeln", "frames": 5, "press": [],
+			"setup": func() -> void:
+				_start(9, true)
+				_only("blase")
+				main.has_rattle = false
+				_place(6, 2)
+				main.level.windeln[0].global_position = main.luna.global_position + Vector3(0.7, 0, 0)
+				main.luna_kick(),
+			"check": func() -> bool: return main.level.windeln.is_empty()},
+		{"name": "Bad: Seifenblase an der Nase kostet ein Herz und platzt", "frames": 60, "press": [],
+			"setup": func() -> void:
+				_start(9, true)
+				_only("blase")
+				_place(6, 2)
+				main.level.windeln[0].global_position = main.luna.global_position + Vector3(0.3, 0, 0),
+			"check": func() -> bool: return main.hearts == 2 and main.level.windeln.is_empty()},
+		# --- Etappe 3: Gaming-Raum (Level 11) ---
+		{"name": "Gaming: Saugroboter sieht Luna und schiebt sie zurück", "frames": 50, "press": [],
+			"setup": func() -> void: _start(10); _place(6, 7),
+			"check": func() -> bool: return main.luna.global_position.distance_to(main.level.luna_start) < 0.6},
+		{"name": "Gaming: hinter dem Saugroboter ist Luna sicher", "frames": 50, "press": [],
+			"setup": func() -> void: _start(10); _place(1, 7),
+			"check": func() -> bool: return main.luna.global_position.distance_to(main.level.tile_pos(1, 7)) < 0.6},
+		{"name": "Gaming: Kabelsalat bremst", "frames": 1, "press": [],
+			"setup": func() -> void: _start(10),
+			"check": func() -> bool: return main.ground_speed(main.level.tile_pos(5, 4), Vector3.RIGHT) < 0.5},
+		{"name": "Gaming: Batterien zu Knöpfchen schalten die Roboter aus", "frames": 20, "press": [],
+			"setup": func() -> void: _start(10); main.quest_have = 2; main.carrying = "batterie"; _place(10, 12),
+			"check": func() -> bool:
+				for r in main.level.robots:
+					if not r.off:
+						return false
+				return main.quest_done and _said("Knöpfchen")},
+		{"name": "Gaming: ausgeschaltete Roboter fangen niemanden", "frames": 50, "press": [],
+			"setup": func() -> void:
+				_start(10)
+				for r in main.level.robots:
+					r.switch_off()
+				_place(6, 7),
+			"check": func() -> bool: return main.luna.global_position.distance_to(main.level.tile_pos(6, 7)) < 0.6},
+		# --- Etappe 4: Teich (Level 12) ---
+		{"name": "Teich: ins Wasser kommt Luna nicht", "frames": 90, "press": ["move_forward"],
+			"setup": func() -> void: _start(11); _place(2, 8),
+			"check": func() -> bool: return main.luna.global_position.x < 4.0 * 1.2 + 0.05},
+		{"name": "Teich: über die Trittsteine nach Norden", "frames": 150, "press": ["move_left"],
+			"setup": func() -> void: _start(11); _place(8, 13),
+			"check": func() -> bool:
+				var p: Vector3 = main.luna.global_position
+				return p.z < main.level.tile_pos(8, 11).z and absf(p.y) < 0.3},
+		{"name": "Teich: ohne Gummientchen keine Hängematte", "frames": 90, "press": ["move_right"],
+			"setup": func() -> void: _start(11); _place(21, 14),
+			"check": func() -> bool: return main.state == PLAY and _said("Papa")},
+		{"name": "Teich: drei Gummientchen zu Quaki", "frames": 20, "press": [],
+			"setup": func() -> void: _start(11); main.quest_have = 3; main.carrying = "gummientchen"; _place(3, 14),
+			"check": func() -> bool: return main.quest_done and _said("Quaki")},
+		{"name": "Teich: danach Picknickdecke, gewonnen", "frames": 90, "press": ["move_right"],
+			"setup": func() -> void: _place(21, 14),
+			"check": func() -> bool: return main.state == EVENT and main.event_action == "win"},
+		{"name": "Teich: im Schlussbild liegt Luna in der Hängematte", "frames": 30, "press": [],
+			"setup": func() -> void: main._show_win(),
+			"check": func() -> bool:
+				var d: Vector3 = main.luna.global_position - main.level.hammock_node.global_position
+				return Vector2(d.x, d.z).length() < 0.3 and d.y > 0.3},
+		{"name": "Teich: Mücke lässt sich wegstrampeln", "frames": 5, "press": [],
+			"setup": func() -> void:
+				_start(11, true)
+				_only("muecke")
+				main.has_rattle = false
+				_place(5, 16)
+				main.level.windeln[0].global_position = main.luna.global_position + Vector3(0.7, 0, 0)
+				main.luna_kick(),
+			"check": func() -> bool: return main.level.windeln.is_empty()},
 	]
 
 

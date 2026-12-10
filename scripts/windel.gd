@@ -12,6 +12,7 @@ const STATS := {
 	"staubball": [2, 0.9, 0.3, 0.6], "staubchen": [1, 1.2, 0.16, 0.45],
 	"hummel": [1, 1.25, 0.2, 0.55], "schlauch": [2, 0.75, 0.26, 0.6],
 	"matsch": [1, 0.8, 0.24, 0.55], "ameise": [1, 1.05, 0.16, 0.45],
+	"blase": [1, 0.55, 0.26, 0.55], "muecke": [1, 1.35, 0.15, 0.5],
 }
 const GROUND_KINDS := ["strampler", "socke", "staubball", "staubchen", "schlauch", "matsch", "ameise"]
 const ROLLING_KINDS := ["staubball", "staubchen"]
@@ -202,6 +203,13 @@ func _animate_body(_delta: float) -> void:
 			model.scale = Vector3(1.0 + wob * 0.1, 1.0 - wob * 0.1, 1.0 + wob * 0.1)
 		"ameise":
 			model.position.y = absf(sin(t * 14.0)) * 0.02
+		"blase":
+			# schwebt und wabbelt sanft
+			model.position.y = 0.15 + sin(t * 1.6) * 0.12
+			var wob := sin(t * 3.0) * 0.05
+			model.scale = Vector3(1.0 + wob, 1.0 - wob, 1.0 + wob)
+		"muecke":
+			model.position.y = 0.35 + sin(t * 9.0) * 0.06
 		"schlauch":
 			# schlaengelt sich am Boden
 			model.position.y = 0.02

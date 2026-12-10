@@ -11,8 +11,10 @@ const Models := preload("res://scripts/models.gd")
 const TALK_RADIUS := 1.9
 const FOLLOW_SPEED := 1.7
 ## Hoehe des Namensschilds und der Sprechblase ueber dem Boden
-const TAG_HEIGHT := {"Luni": 1.0, "Wölkchen": 1.65, "Haselnuss": 0.8, "Hüpfer": 0.75, "Schnecki": 0.6}
-const TALK_HEIGHT := {"Luni": 1.15, "Wölkchen": 1.9, "Haselnuss": 0.95, "Hüpfer": 0.9, "Schnecki": 0.75}
+const TAG_HEIGHT := {"Luni": 1.0, "Wölkchen": 1.65, "Haselnuss": 0.8, "Hüpfer": 0.75, "Schnecki": 0.6,
+	"Kapitän Quietsch": 0.75, "Knöpfchen": 0.7, "Quaki": 0.8}
+const TALK_HEIGHT := {"Luni": 1.15, "Wölkchen": 1.9, "Haselnuss": 0.95, "Hüpfer": 0.9, "Schnecki": 0.75,
+	"Kapitän Quietsch": 0.9, "Knöpfchen": 0.85, "Quaki": 0.95}
 const ESCORT_SPEED := 0.45      # so schnell kriecht Schnecki
 const ESCORT_RADIUS := 3.0      # nur wenn Luna naeher ist, kriecht sie weiter
 const HIDE_TIME := 3.5          # so lange bleibt sie nach einem Ameisenbiss im Haus
@@ -44,6 +46,12 @@ func setup(w: String, g: Node) -> void:
 			model = Models.frog()
 		"Schnecki":
 			model = Models.snail()
+		"Kapitän Quietsch":
+			model = Models.captain_duck()
+		"Knöpfchen":
+			model = Models.plush_controller()
+		"Quaki":
+			model = Models.duck()
 		_:
 			model = Models.woelkchen()
 	add_child(model)
@@ -95,6 +103,16 @@ func _process(delta: float) -> void:
 		talked = true
 		talk_cd = 4.0
 		game.quest_ask(self)
+
+
+## Knöpfchen leuchtet, wenn die Batterien drin sind.
+func glow() -> void:
+	var light := OmniLight3D.new()
+	light.light_color = Color("7fd8ff")
+	light.light_energy = 1.6
+	light.omni_range = 4.0
+	light.position.y = 0.6
+	add_child(light)
 
 
 ## Weg zum Salat berechnen und losgehen (nur Schnecki).

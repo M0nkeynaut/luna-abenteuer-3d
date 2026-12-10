@@ -267,12 +267,15 @@ const ENEMY_MODELS := {
 	"staubball": ["staubball", 0.65], "staubchen": ["staubball", 0.32],
 	"hummel": ["hummel", 0.42], "schlauch": ["gartenschlauch", 0.6],
 	"matsch": ["matschmonster", 0.5], "ameise": ["ameise", 0.36],
+	"muecke": ["muecke", 0.34],
 }
 
 
 static func enemy(kind: String) -> Node3D:
 	if kind in ["windel", "stinke", "koenig"]:
 		return windel(kind)
+	if kind == "blase":
+		return soap_bubble()
 	var spec: Array = ENEMY_MODELS.get(kind, ["windel", 0.45])
 	var m := load_model(spec[0], spec[1], 3)
 	if m != null:
@@ -764,6 +767,13 @@ static func quest_item(item: String, size: float = 0.25) -> Node3D:
 			part(n, cyl(0.02, 0.02, size * 0.6), Color("e03a30"), Vector3(0, 0.03, size * 0.2), Vector3(PI * 0.5, 0, 0))
 		"eimer":
 			part(n, cyl(size * 0.4, size * 0.3, size * 0.7), Color("f2c230"), Vector3(0, size * 0.35, 0))
+		"stoepsel":
+			part(n, cyl(size * 0.35, size * 0.3, size * 0.2), Color("222222"), Vector3(0, size * 0.1, 0))
+		"batterie":
+			part(n, cyl(size * 0.15, size * 0.15, size * 0.8), Color("3a9a3a"), Vector3(0, size * 0.15, 0), Vector3(0, 0, PI * 0.5))
+		"gummientchen":
+			part(n, sphere(size * 0.35), Color("ffd23a"), Vector3(0, size * 0.3, 0), Vector3.ZERO, Vector3(1.2, 0.9, 1))
+			part(n, sphere(size * 0.22), Color("ffd23a"), Vector3(0, size * 0.65, -size * 0.15))
 		_:
 			part(n, box(Vector3(size * 0.25, 0.04, size)), Color("1e1e1e"), Vector3(0, 0.02, 0))
 			part(n, sphere(0.015), Color("e03030"), Vector3(0, 0.045, -size * 0.35))
@@ -1036,4 +1046,189 @@ static func sand_patch(radius: float) -> MeshInstance3D:
 	mi.scale = Vector3(1.0, 1.0, randf_range(0.75, 1.0))
 	mi.rotation.y = randf() * TAU
 	return mi
+
+
+# --- Etappe 3: Badezimmer und Gaming-Raum --------------------------------------------
+
+## Seifenblase: schillernde, halbdurchsichtige Kugel (Gegner im Bad)
+static func soap_bubble() -> Node3D:
+	var n := Node3D.new()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.85, 0.95, 1.0, 0.25)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.metallic = 0.3
+	m.roughness = 0.05
+	m.rim_enabled = true
+	m.rim = 1.0
+	m.rim_tint = 0.2
+	m.emission_enabled = true
+	m.emission = Color("b48cff")
+	m.emission_energy_multiplier = 0.25
+	var mi := MeshInstance3D.new()
+	mi.mesh = sphere(0.26)
+	mi.material_override = m
+	mi.position.y = 0.3
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
+	# kleiner Lichtfleck
+	part(n, sphere(0.05), Color(1, 1, 1), Vector3(-0.09, 0.42, -0.16))
+	return n
+
+
+## Kapitän Quietsch, die Gummiente mit Kapitänsmütze
+static func captain_duck() -> Node3D:
+	var m := load_model("kapitaen_ente", 0.5)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, sphere(0.2), Color("ffd23a"), Vector3(0, 0.18, 0), Vector3.ZERO, Vector3(1.2, 0.85, 1))
+	part(n, sphere(0.13), Color("ffd23a"), Vector3(0, 0.4, -0.08))
+	part(n, box(Vector3(0.1, 0.04, 0.1)), Color("f08a20"), Vector3(0, 0.38, -0.2))
+	part(n, cyl(0.1, 0.12, 0.06), Color("1e2a5a"), Vector3(0, 0.53, -0.08))
+	return n
+
+
+## Knöpfchen, der Plüsch-Controller
+static func plush_controller() -> Node3D:
+	var m := load_model("pluesch_controller", 0.5)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(Vector3(0.45, 0.2, 0.25)), Color("3a3a44"), Vector3(0, 0.15, 0))
+	for side in [-1.0, 1.0]:
+		part(n, sphere(0.05), Color("e84a5a") if side < 0 else Color("4ab8e8"), Vector3(side * 0.12, 0.2, -0.13))
+	return n
+
+
+static func vacuum_robot() -> Node3D:
+	var m := load_model("saugroboter", 0.5)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, cyl(0.24, 0.25, 0.1), Color("eeeeee"), Vector3(0, 0.05, 0))
+	part(n, cyl(0.05, 0.05, 0.02), Color("4fc8ff"), Vector3(0, 0.11, -0.12))
+	return n
+
+
+static func gaming_chair() -> Node3D:
+	var m := load_model_fit("gaming_stuhl", Vector3(0.8, 1.35, 0.8))
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(Vector3(0.55, 0.1, 0.55)), Color("1e1e1e"), Vector3(0, 0.5, 0))
+	part(n, box(Vector3(0.55, 0.8, 0.1)), Color("c02a2a"), Vector3(0, 0.95, 0.25))
+	return n
+
+
+static func laundry_basket() -> Node3D:
+	var m := load_model_fit("waeschekorb", Vector3(0.7, 0.6, 0.55))
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, cyl(0.3, 0.25, 0.5), Color("c8a46a"), Vector3(0, 0.25, 0))
+	return n
+
+
+static func shampoo() -> Node3D:
+	var m := load_model_fit("shampoo", Vector3(0.45, 0.4, 0.3))
+	if m != null:
+		return m
+	var n := Node3D.new()
+	var colors := [Color("f4a6c0"), Color("a6d2f4"), Color("ffffff")]
+	for i in 3:
+		part(n, cyl(0.05, 0.05, 0.25 + i * 0.04), colors[i], Vector3((i - 1) * 0.12, 0.13, 0))
+	return n
+
+
+static func towels() -> Node3D:
+	var m := load_model_fit("handtuecher", Vector3(0.55, 0.4, 0.45))
+	if m != null:
+		return m
+	var n := Node3D.new()
+	var colors := [Color("ffffff"), Color("a6d2f4"), Color("f4a6c0")]
+	for i in 3:
+		part(n, box(Vector3(0.5, 0.1, 0.4)), colors[i], Vector3(0, 0.05 + i * 0.1, 0))
+	return n
+
+
+## Kabelsalat auf einem Bodenfeld: ein paar bunte, gewundene Kabel
+static func cables(seed_value: int) -> Node3D:
+	var n := Node3D.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var colors := [Color("1e1e1e"), Color("e8e8e8"), Color("2a5ad8"), Color("d83a3a")]
+	for c in 3:
+		var col: Color = colors[rng.randi_range(0, colors.size() - 1)]
+		var p := Vector3(rng.randf_range(-0.5, 0.5), 0.02, rng.randf_range(-0.5, 0.5))
+		var ang := rng.randf() * TAU
+		for i in 7:
+			ang += rng.randf_range(-0.9, 0.9)
+			var step := Vector3(-sin(ang), 0, -cos(ang)) * 0.16
+			var mid := p + step * 0.5
+			part(n, cyl(0.012, 0.012, 0.17), col, mid, Vector3(PI * 0.5, ang, 0))
+			p += step
+			p.x = clampf(p.x, -0.55, 0.55)
+			p.z = clampf(p.z, -0.55, 0.55)
+	return n
+
+
+# --- Etappe 4: Teich und Haengematte --------------------------------------------------
+
+## Quaki, die Entenmama am Teich
+static func duck() -> Node3D:
+	var m := load_model("quaki", 0.55)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, sphere(0.2), Color("8a6a4a"), Vector3(0, 0.2, 0), Vector3.ZERO, Vector3(1, 0.8, 1.3))
+	part(n, sphere(0.12), Color("8a6a4a"), Vector3(0, 0.42, -0.15))
+	part(n, box(Vector3(0.1, 0.03, 0.12)), Color("f08a20"), Vector3(0, 0.4, -0.27))
+	return n
+
+
+static func lily_pad() -> Node3D:
+	var m := load_model("seerose", 0.45)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, cyl(0.3, 0.3, 0.02), Color("3f8a3a"), Vector3(0, 0.01, 0))
+	part(n, sphere(0.07), Color("f2a0c0"), Vector3(0.08, 0.06, 0))
+	return n
+
+
+static func reeds() -> Node3D:
+	var m := load_model("schilf", 1.1)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	for i in 6:
+		var a := float(i) / 6.0 * TAU
+		part(n, cyl(0.012, 0.018, 0.9), Color("5f8a3a"), Vector3(cos(a) * 0.12, 0.45, sin(a) * 0.12), Vector3(cos(a) * 0.1, 0, sin(a) * 0.1))
+	return n
+
+
+static func hammock() -> Node3D:
+	var m := load_model_fit("haengematte", Vector3(2.6, 1.3, 1.0))
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(Vector3(2.4, 0.08, 0.15)), Color("8a5a32"), Vector3(0, 0.05, 0))
+	part(n, box(Vector3(1.6, 0.05, 0.8)), Color("e8463c"), Vector3(0, 0.6, 0))
+	for side in [-1.0, 1.0]:
+		part(n, box(Vector3(0.1, 1.1, 0.1)), Color("8a5a32"), Vector3(side * 1.15, 0.55, 0))
+	return n
+
+
+## Trittstein im Teich: flacher, runder grauer Stein
+static func stepping_stone(seed_value: int) -> Node3D:
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	mi.mesh = cyl(0.5, 0.55, 0.16)
+	var m := mat(Color("9a968e"), 0.95)
+	mi.material_override = m
+	mi.position.y = -0.06
+	mi.rotation.y = float(seed_value) * 0.7
+	mi.scale = Vector3(1.0, 1.0, 0.85 + float(seed_value % 3) * 0.05)
+	n.add_child(mi)
+	return n
 

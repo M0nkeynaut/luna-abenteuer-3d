@@ -217,7 +217,8 @@ func _physics_process(delta: float) -> void:
 	speed *= game.ground_speed(global_position, dir)
 	# Gewuenschte Geschwindigkeit getrennt fuehren, damit Anstossen (z. B. am Hocker)
 	# Luna nicht jedes Mal fast auf null abbremst.
-	move_vel = move_vel.lerp(dir * speed, minf(1.0, 12.0 * delta))
+	# Auf nassen Fliesen greift Luna kaum: langsames Anfahren und Bremsen, sie rutscht weiter
+	move_vel = move_vel.lerp(dir * speed, minf(1.0, game.ground_grip(global_position) * delta))
 	knock = knock.move_toward(Vector3.ZERO, 9.0 * delta)
 	velocity.x = move_vel.x + knock.x
 	velocity.z = move_vel.z + knock.z
