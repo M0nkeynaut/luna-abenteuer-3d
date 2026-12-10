@@ -62,6 +62,55 @@ MODELS = [
      "prompt": "Low wide wooden chest of drawers, three drawers with round golden knobs, warm brown wood, " + PROP},
     {"name": "sofa", "poly": 10000,
      "prompt": "Cozy purple three-seat sofa with soft cushions and rounded armrests, " + PROP},
+    # --- Erweiterung Haus (Keller, Bad, Elternschlafzimmer, Dachboden), Dezember 2026 ---
+    {"name": "strampler", "poly": 8000,
+     "prompt": "Funny grumpy monster made of a dirty crumpled baby onesie, food stains and mud spots, "
+               "big cartoon eyes, angry eyebrows, sleeves like little arms, no legs, toy-like game enemy, " + PROP},
+    {"name": "stinkesocke", "poly": 6000,
+     "prompt": "Funny monster made of a dirty smelly striped baby sock, holes and stains, big cartoon eyes, "
+               "cheeky grin, toy-like game enemy, " + PROP},
+    {"name": "staubball", "poly": 6000,
+     "prompt": "Grumpy fluffy grey dust bunny monster, round ball of dust and lint with a hair and fluff, "
+               "big angry cartoon eyes, small fangs, toy-like game enemy, " + PROP},
+    {"name": "elternbett", "poly": 10000,
+     "prompt": "Wooden double bed with white duvet, two pillows and a light grey blanket, simple headboard, " + PROP},
+    {"name": "badewanne", "poly": 8000,
+     "prompt": "White bathtub with chrome tap, a yellow rubber duck on the rim, " + PROP},
+    {"name": "waschmaschine", "poly": 8000,
+     "prompt": "Front-loading white washing machine with round glass door and control knobs, " + PROP},
+    {"name": "kartons", "poly": 6000,
+     "prompt": "Stack of three old cardboard moving boxes, slightly dusty, one open, " + PROP},
+    {"name": "truhe", "poly": 8000,
+     "prompt": "Old wooden treasure chest with metal bands, closed lid, dusty attic storage, " + PROP},
+    {"name": "kuechenzeile", "poly": 10000,
+     "prompt": "Short kitchen counter with cabinets, sink and stove top, light wood fronts, " + PROP},
+    # Lunas Kuscheltier: Plueschhund "Luzie", sieht aus wie ein kleiner Labrador
+    {"name": "luzie", "poly": 8000,
+     "prompt": "Small soft plush puppy toy for a baby that looks like a yellow labrador retriever, light golden fur, "
+               "floppy ears, black button eyes and nose, sewn smile, little red collar with a heart-shaped tag, "
+               "sitting, " + PROP},
+    {"name": "schmusedecke", "poly": 6000,
+     "prompt": "Small soft baby blanket, light blue fleece with little yellow stars and a satin border, "
+               "loosely folded in a soft pile, " + PROP},
+    # --- Figuren mit Aufgaben (NPCs) und ihre Sachen ---
+    # Luni ist ein Stofftier (grosser, etwas aelterer Pluesch-Labrador), kein echter Hund.
+    # Ein zuerst erzeugter echter Hund ("luni") liegt ungenutzt in meshy_output/unbenutzt.
+    {"name": "luni_stofftier", "poly": 12000,
+     "prompt": "Large old plush toy labrador retriever lying down, worn soft golden fabric, a few patched seams, "
+               "black button eyes, stitched nose and smile, floppy ears, cozy and much loved stuffed animal, " + PROP},
+    {"name": "woelkchen", "poly": 12000,
+     "prompt": "Big fluffy plush toy Saint Bernard dog, white and brown fur, sitting upright, big soft paws, "
+               "droopy friendly face, small wooden barrel on the collar, " + PROP},
+    {"name": "fernbedienung", "poly": 4000,
+     "prompt": "TV remote control, black body with colorful round buttons and a red power button, " + PROP},
+    {"name": "couchtisch", "poly": 6000,
+     "prompt": "Low wooden coffee table for a living room, rectangular top with rounded corners, short legs, " + PROP},
+    {"name": "tennisball", "poly": 3000,
+     "prompt": "Old slightly chewed yellow tennis ball dog toy, " + PROP},
+    {"name": "halstuch", "poly": 4000,
+     "prompt": "Red neckerchief bandana with white polka dots, softly folded triangle, " + PROP},
+    {"name": "gluehbirne", "poly": 3000,
+     "prompt": "Old bare light bulb hanging from a short cord with a small ceiling socket, warm glass, " + PROP},
 ]
 
 

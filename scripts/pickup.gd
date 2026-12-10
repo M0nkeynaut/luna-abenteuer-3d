@@ -27,6 +27,12 @@ func setup(k: String, game: Node) -> void:
 			model = Models.bottle()
 		"S":
 			model = Models.pacifier()
+		"U":
+			model = Models.luzie(0.4)
+		"Y":
+			model = Models.blanket(0.5)
+		"Q":
+			model = Models.quest_item(game.quest_item(), 0.3)
 		_:
 			model = Models.rattle()
 	add_child(model)

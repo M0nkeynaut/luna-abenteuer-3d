@@ -258,6 +258,46 @@ static func adult(who: String, sitting: bool = false) -> Node3D:
 	return n
 
 
+# --- Gegner -------------------------------------------------------------------------
+
+## Modellname und Groesse (laengste Seite in Metern) je Gegnerart
+const ENEMY_MODELS := {
+	"windel": ["windel", 0.45], "stinke": ["windel", 0.45], "koenig": ["windelkoenig", 0.8],
+	"strampler": ["strampler", 0.6], "socke": ["stinkesocke", 0.5],
+	"staubball": ["staubball", 0.65], "staubchen": ["staubball", 0.32],
+}
+
+
+static func enemy(kind: String) -> Node3D:
+	if kind in ["windel", "stinke", "koenig"]:
+		return windel(kind)
+	var spec: Array = ENEMY_MODELS.get(kind, ["windel", 0.45])
+	var m := load_model(spec[0], spec[1], 3)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	var size: float = spec[1]
+	match kind:
+		"strampler":
+			part(n, box(Vector3(0.45, 0.4, 0.2)), Color("e8dccb"), Vector3(0, 0.25, 0))
+			for side in [-1.0, 1.0]:
+				part(n, capsule(0.06, 0.25), Color("9fb8d8"), Vector3(side * 0.28, 0.3, 0), Vector3(0, 0, side * 1.2))
+				part(n, sphere(0.04), Color("3a2a3a"), Vector3(side * 0.08, 0.32, -0.11))
+			part(n, sphere(0.06), Color("7a5a3a"), Vector3(0.1, 0.15, -0.1))
+		"socke":
+			part(n, cyl(0.1, 0.1, 0.4), Color("f0f0f0"), Vector3(0, 0.2, 0))
+			for i in 3:
+				part(n, cyl(0.105, 0.105, 0.05), Color("5b7bd0"), Vector3(0, 0.1 + i * 0.12, 0))
+			for side in [-1.0, 1.0]:
+				part(n, sphere(0.035), Color("3a2a3a"), Vector3(side * 0.04, 0.32, -0.1))
+		_:
+			part(n, sphere(size * 0.5), Color("8a8a8a"), Vector3(0, size * 0.5, 0))
+			for side in [-1.0, 1.0]:
+				part(n, sphere(size * 0.1), Color.WHITE, Vector3(side * size * 0.15, size * 0.6, -size * 0.42))
+				part(n, sphere(size * 0.05), Color("3a2a3a"), Vector3(side * size * 0.15, size * 0.6, -size * 0.5))
+	return n
+
+
 # --- Windeln ------------------------------------------------------------------------
 
 static func windel(kind: String) -> Node3D:
@@ -457,6 +497,296 @@ static func toys(seed_value: int) -> Node3D:
 		block.add_child(label2)
 	part(n, sphere(0.12), cols[rng.randi() % cols.size()], Vector3(rng.randf_range(-0.3, 0.3), 0.12, rng.randf_range(-0.3, 0.3)))
 	return n
+
+
+# --- Sammelsachen und neue Moebel (Haus-Erweiterung) ----------------------------------------
+
+## Lunas Kuscheltier: Plueschhund Luzie (sieht aus wie ein kleiner Labrador)
+static func luzie(size: float = 0.32) -> Node3D:
+	var m := load_model("luzie", size)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	var fur := Color("e8c98f")
+	part(n, sphere(size * 0.35), fur, Vector3(0, size * 0.35, 0))
+	part(n, sphere(size * 0.28), fur, Vector3(0, size * 0.78, -size * 0.05))
+	for side in [-1.0, 1.0]:
+		part(n, capsule(size * 0.08, size * 0.3), fur.darkened(0.15), Vector3(side * size * 0.25, size * 0.72, 0))
+		part(n, sphere(size * 0.04), Color("1e1a1a"), Vector3(side * size * 0.1, size * 0.85, -size * 0.27))
+	part(n, sphere(size * 0.06), Color("1e1a1a"), Vector3(0, size * 0.75, -size * 0.32))
+	part(n, cyl(size * 0.2, size * 0.2, size * 0.05), Color("d83a3a"), Vector3(0, size * 0.55, 0))
+	return n
+
+
+static func blanket(size: float = 0.45) -> Node3D:
+	var m := load_model("schmusedecke", size, 3)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	for i in 3:
+		part(n, box(Vector3(size, 0.05, size * 0.7)), Color("a9cdf2"), Vector3(0, 0.025 + i * 0.05, i * 0.01))
+	return n
+
+
+static func parents_bed(size: Vector3) -> Node3D:
+	var m := load_model_fit("elternbett", size)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(Vector3(size.x, 0.35, size.z)), Color("b88358"), Vector3(0, 0.18, 0))
+	part(n, box(Vector3(size.x * 0.95, 0.2, size.z * 0.95)), Color("f4f4f4"), Vector3(0, 0.45, 0))
+	part(n, box(Vector3(size.x, 0.8, 0.08)), Color("9b6a43"), Vector3(0, 0.4, -size.z * 0.48))
+	return n
+
+
+static func bathtub(size: Vector3) -> Node3D:
+	var m := load_model_fit("badewanne", size)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(Vector3(size.x, 0.55, size.z)), Color("f6f6f6"), Vector3(0, 0.28, 0))
+	part(n, box(Vector3(size.x * 0.85, 0.05, size.z * 0.75)), Color("bfe3f5"), Vector3(0, 0.5, 0))
+	return n
+
+
+static func car(size: Vector3) -> Node3D:
+	# Kein Meshy-Modell: ein einfaches Auto aus Grundformen
+	var n := Node3D.new()
+	var paint := Color("c0392b")
+	var l := maxf(size.x, size.z)
+	var w := minf(size.x, size.z)
+	var body := Node3D.new()
+	n.add_child(body)
+	if size.z > size.x:
+		body.rotation.y = PI * 0.5
+	part(body, box(Vector3(l, 0.55, w * 0.9)), paint, Vector3(0, 0.5, 0))
+	part(body, box(Vector3(l * 0.55, 0.45, w * 0.85)), paint.lightened(0.1), Vector3(-l * 0.05, 1.0, 0))
+	part(body, box(Vector3(l * 0.5, 0.36, w * 0.87)), Color("2d3a4a"), Vector3(-l * 0.05, 1.0, 0))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			part(body, cyl(0.28, 0.28, 0.18), Color("222222"), Vector3(sx * l * 0.32, 0.28, sz * w * 0.45), Vector3(PI * 0.5, 0, 0))
+	part(body, box(Vector3(0.05, 0.12, 0.25)), Color("fff2b0"), Vector3(l * 0.5, 0.55, w * 0.3))
+	part(body, box(Vector3(0.05, 0.12, 0.25)), Color("fff2b0"), Vector3(l * 0.5, 0.55, -w * 0.3))
+	return n
+
+
+static func dining_table(size: Vector3) -> Node3D:
+	var n := Node3D.new()
+	var wood := Color("a8764d")
+	part(n, box(Vector3(size.x * 0.8, 0.06, size.z * 0.8)), wood, Vector3(0, 0.75, 0))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			part(n, box(Vector3(0.06, 0.75, 0.06)), wood.darkened(0.2), Vector3(sx * size.x * 0.35, 0.37, sz * size.z * 0.35))
+	for sz in [-1.0, 1.0]:
+		var chair := Node3D.new()
+		chair.position = Vector3(0, 0, sz * size.z * 0.5)
+		n.add_child(chair)
+		part(chair, box(Vector3(0.4, 0.05, 0.4)), wood, Vector3(0, 0.45, 0))
+		part(chair, box(Vector3(0.4, 0.45, 0.05)), wood, Vector3(0, 0.68, sz * 0.18))
+		for cx in [-1.0, 1.0]:
+			for cz in [-1.0, 1.0]:
+				part(chair, box(Vector3(0.04, 0.45, 0.04)), wood.darkened(0.2), Vector3(cx * 0.17, 0.22, cz * 0.17))
+	return n
+
+
+static func kitchen(size: Vector3) -> Node3D:
+	var m := load_model_fit("kuechenzeile", size)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(size), Color("e9d6b2"), Vector3(0, size.y * 0.5, 0))
+	part(n, box(Vector3(size.x, 0.05, size.z)), Color("d8d8d8"), Vector3(0, size.y, 0))
+	return n
+
+
+static func gaming_desk(size: Vector3) -> Node3D:
+	var n := Node3D.new()
+	part(n, box(Vector3(size.x, 0.05, size.z * 0.8)), Color("1f1f28"), Vector3(0, 0.75, 0))
+	for sx in [-1.0, 1.0]:
+		part(n, box(Vector3(0.05, 0.75, size.z * 0.7)), Color("2a2a36"), Vector3(sx * size.x * 0.47, 0.37, 0))
+	var screens := maxi(1, int(size.x / 0.9))
+	for i in screens:
+		var x := -size.x * 0.5 + (i + 0.5) * size.x / screens
+		part(n, box(Vector3(0.75, 0.42, 0.04)), Color("111111"), Vector3(x, 1.08, size.z * 0.25))
+		var glow := part(n, box(Vector3(0.7, 0.37, 0.01)), Color("6ad0ff"), Vector3(x, 1.08, size.z * 0.225))
+		glow.material_override = mat(Color.from_hsv(float(i) / screens, 0.6, 1.0), 0.4, 3.0)
+	part(n, box(Vector3(0.45, 0.03, 0.15)), Color("222222"), Vector3(0, 0.79, -size.z * 0.05))
+	var rgb := part(n, box(Vector3(size.x, 0.02, 0.02)), Color("ff4fd8"), Vector3(0, 0.73, -size.z * 0.4))
+	rgb.material_override = mat(Color("ff4fd8"), 0.4, 4.0)
+	# Gaming-Stuhl
+	var chair := Node3D.new()
+	chair.position = Vector3(0, 0, -size.z * 0.75)
+	n.add_child(chair)
+	part(chair, box(Vector3(0.5, 0.1, 0.5)), Color("c0392b"), Vector3(0, 0.5, 0))
+	part(chair, box(Vector3(0.5, 0.75, 0.1)), Color("1f1f28"), Vector3(0, 0.9, -0.22))
+	part(chair, cyl(0.04, 0.04, 0.45), Color("444444"), Vector3(0, 0.25, 0))
+	return n
+
+
+static func boxes() -> Node3D:
+	var m := load_model("kartons", 0.9)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	for i in 3:
+		part(n, box(Vector3(0.6 - i * 0.08, 0.35, 0.5 - i * 0.05)), Color("c49a64"), Vector3(0, 0.18 + i * 0.35, 0))
+	return n
+
+
+static func chest() -> Node3D:
+	var m := load_model("truhe", 0.95, 0)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(Vector3(0.9, 0.5, 0.55)), Color("8a5a32"), Vector3(0, 0.25, 0))
+	part(n, box(Vector3(0.92, 0.06, 0.57)), Color("5a5a5a"), Vector3(0, 0.42, 0))
+	return n
+
+
+static func washer() -> Node3D:
+	var m := load_model("waschmaschine", 0.9)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(Vector3(0.6, 0.85, 0.6)), Color("f4f4f4"), Vector3(0, 0.43, 0))
+	part(n, cyl(0.2, 0.2, 0.03), Color("8fa8c0"), Vector3(0, 0.45, -0.3), Vector3(PI * 0.5, 0, 0))
+	return n
+
+
+static func toilet() -> Node3D:
+	var n := Node3D.new()
+	var white := Color("f6f6f6")
+	part(n, cyl(0.17, 0.13, 0.4), white, Vector3(0, 0.2, 0.05))
+	part(n, cyl(0.21, 0.21, 0.05), white, Vector3(0, 0.42, 0))
+	part(n, box(Vector3(0.38, 0.42, 0.18)), white, Vector3(0, 0.62, 0.22))
+	part(n, box(Vector3(0.08, 0.03, 0.04)), Color("c0c0c0"), Vector3(0.1, 0.85, 0.22))
+	return n
+
+
+static func wardrobe() -> Node3D:
+	var n := Node3D.new()
+	var wood := Color("d9c3a0")
+	part(n, box(Vector3(1.0, 2.0, 0.55)), wood, Vector3(0, 1.0, 0))
+	part(n, box(Vector3(0.01, 1.9, 0.01)), wood.darkened(0.3), Vector3(0, 1.0, -0.28))
+	for sx in [-1.0, 1.0]:
+		part(n, box(Vector3(0.03, 0.2, 0.03)), Color("b0b0b0"), Vector3(sx * 0.06, 1.05, -0.29))
+	return n
+
+
+static func shelf() -> Node3D:
+	var n := Node3D.new()
+	var metal := Color("7a7f88")
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			part(n, box(Vector3(0.04, 1.6, 0.04)), metal, Vector3(sx * 0.45, 0.8, sz * 0.2))
+	var rng := RandomNumberGenerator.new()
+	for i in 4:
+		part(n, box(Vector3(0.95, 0.03, 0.45)), metal.lightened(0.1), Vector3(0, 0.1 + i * 0.48, 0))
+		for j in 2:
+			part(n, box(Vector3(0.25, 0.22, 0.25)), Color.from_hsv(rng.randf(), 0.3, 0.7), Vector3(-0.25 + j * 0.45, 0.23 + i * 0.48, 0))
+	return n
+
+
+static func bulb() -> Node3D:
+	var m := load_model("gluehbirne", 0.45)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, cyl(0.005, 0.005, 0.3), Color("333333"), Vector3(0, 0.3, 0))
+	var glass := part(n, sphere(0.05), Color("ffe0a0"), Vector3(0, 0.1, 0))
+	glass.material_override = mat(Color("ffe0a0"), 0.3, 3.0)
+	return n
+
+
+# --- Figuren mit Aufgaben und ihre Sachen ---------------------------------------------------
+
+## Luni: grosser, etwas aelterer Pluesch-Labrador, liegt auf dem Boden (etwa 1 m lang)
+static func luni() -> Node3D:
+	var m := load_model("luni_stofftier", 1.05, 3)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	var fur := Color("e2bd7e")
+	part(n, capsule(0.2, 0.8), fur, Vector3(0, 0.22, 0.05), Vector3(PI * 0.5, 0, 0))
+	part(n, sphere(0.16), fur, Vector3(0, 0.32, -0.45))
+	part(n, box(Vector3(0.12, 0.1, 0.16)), fur.lightened(0.1), Vector3(0, 0.27, -0.6))
+	part(n, sphere(0.03), Color("1e1a1a"), Vector3(0, 0.3, -0.69))
+	for side in [-1.0, 1.0]:
+		part(n, capsule(0.05, 0.2), fur.darkened(0.15), Vector3(side * 0.15, 0.3, -0.42), Vector3(0, 0, side * 0.3))
+		part(n, capsule(0.06, 0.3), fur, Vector3(side * 0.12, 0.06, -0.45), Vector3(PI * 0.5, 0, 0))
+	return n
+
+
+## Wachhund: echter Labrador, liegt auf dem Boden (etwa 1 m lang)
+static func guard_dog() -> Node3D:
+	var m := load_model("wachhund", 1.05, 3)
+	if m != null:
+		return m
+	var n := luni()
+	_tint(n, Color(0.85, 0.75, 0.6))
+	return n
+
+
+## Woelkchen: grosser Bernhardiner-Pluesch (etwa 1.1 m hoch, sitzend)
+static func woelkchen() -> Node3D:
+	var m := load_model("woelkchen", 1.1)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, sphere(0.4), Color("f4f0e8"), Vector3(0, 0.4, 0))
+	part(n, sphere(0.3), Color("8a5a32"), Vector3(0, 0.88, 0))
+	part(n, sphere(0.16), Color("f4f0e8"), Vector3(0, 0.8, -0.24))
+	for side in [-1.0, 1.0]:
+		part(n, capsule(0.08, 0.3), Color("6b4428"), Vector3(side * 0.28, 0.85, 0), Vector3(0, 0, side * 0.3))
+		part(n, sphere(0.04), Color("1e1a1a"), Vector3(side * 0.1, 0.95, -0.25))
+	part(n, cyl(0.07, 0.07, 0.12), Color("a8713f"), Vector3(0, 0.6, -0.33), Vector3(0, 0, PI * 0.5))
+	return n
+
+
+## Gegenstand einer Aufgabe: "tennisball", "halstuch" oder "fernbedienung"
+static func quest_item(item: String, size: float = 0.25) -> Node3D:
+	var m := load_model(item, size, 3)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	match item:
+		"tennisball":
+			part(n, sphere(size * 0.4), Color("d8f046"), Vector3(0, size * 0.4, 0))
+		"halstuch":
+			part(n, box(Vector3(size, 0.04, size * 0.6)), Color("d83a3a"), Vector3(0, 0.02, 0))
+		_:
+			part(n, box(Vector3(size * 0.25, 0.04, size)), Color("1e1e1e"), Vector3(0, 0.02, 0))
+			part(n, sphere(0.015), Color("e03030"), Vector3(0, 0.045, -size * 0.35))
+	return n
+
+
+static func coffee_table(size: Vector3) -> Node3D:
+	var m := load_model_fit("couchtisch", size)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(Vector3(size.x, 0.05, size.z)), Color("a8764d"), Vector3(0, size.y, 0))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			part(n, box(Vector3(0.05, size.y, 0.05)), Color("7d5232"), Vector3(sx * size.x * 0.45, size.y * 0.5, sz * size.z * 0.4))
+	return n
+
+
+## Leuchtstern (Belohnung von Woelkchen): kleiner leuchtender Stern
+static func star(size: float = 0.12) -> Node3D:
+	var poly := PackedVector2Array()
+	for i in 10:
+		var a := TAU * i / 10.0 - PI * 0.5
+		var r := size if i % 2 == 0 else size * 0.45
+		poly.append(Vector2(cos(a) * r, sin(a) * r))
+	var csg := CSGPolygon3D.new()
+	csg.polygon = poly
+	csg.depth = size * 0.3
+	csg.material = mat(Color("ffe26a"), 0.3, 3.0)
+	var holder := Node3D.new()
+	holder.add_child(csg)
+	csg.position.z = size * 0.15
+	return holder
 
 
 static func heart_mesh(size: float, color: Color) -> Node3D:

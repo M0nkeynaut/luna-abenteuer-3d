@@ -1,5 +1,6 @@
 extends Node3D
-## Baut ein Level aus seiner Textkarte (siehe levels.gd).
+## Baut ein Stockwerk aus seiner Textkarte (siehe levels.gd).
+## Hoehen kommen aus der Hoehenkarte ("heights"/"raise"), Treppen (T) verbinden die Hoehen.
 
 const Models := preload("res://scripts/models.gd")
 const Layers := preload("res://scripts/props.gd")
@@ -10,123 +11,167 @@ const GateScript := preload("res://scripts/gate.gd")
 const PickupScript := preload("res://scripts/pickup.gd")
 const WindelScript := preload("res://scripts/windel.gd")
 const ParentScript := preload("res://scripts/parent_ai.gd")
+const NpcScript := preload("res://scripts/npc.gd")
 
 const TILE := 1.2
-const WALL_H := 2.6
 const DOOR_H := 2.15
-const COLS := 20
-const ROWS := 12
 const PUZZLE := [Color("f4707f"), Color("f6a55a"), Color("f2d04a"), Color("62c98a"), Color("5fa8ee")]
-const PARENT_TILES := [".", "~", "_", "d", "g"]
+const PARENT_TILES := [".", "~", "_", "d", "g", ":", ";", "i"]
+const ENTITY_CHARS := ["L", "w", "W", "K", "3", "4", "5", "6", "M", "P", "H", "F", "S", "R", "U", "Y", "B", "N", "Q"]
+const ENEMY_KINDS := {"w": "windel", "W": "stinke", "K": "koenig", "3": "strampler", "4": "socke",
+	"5": "staubball", "6": "staubchen"}
+const BLOCK_CHARS := ["b", "e", "a", "A", "c", "V"]
+const RUN_CHARS := ["o", "z", "v"]
+const SINGLE_CHARS := ["t", "k", "r", "m", "q", "j", "n"]
 
 var game: Node
 var index := 0
 var data: Dictionary = {}
+var cols := 20
+var rows := 12
 var raw: Array = []
 var grid: Array = []
+var flat: Array = []          # Hoehenziffer je Feld
 var entities: Array = []
 var luna_start := Vector3.ZERO
 var start_yaw := -PI * 0.5
+var light_mode := "night"
+var wall_h := 2.6
+var min_h := 0.0
+var max_h := 0.0
 var parents: Array = []
 var windeln: Array = []
 var pickups: Array = []
 var stools: Array = []
 var doors: Array = []
 var gates: Array = []
+var npcs: Array = []
+var sitters: Dictionary = {}   # Mama und Papa auf dem Spielteppich (fuer Sprechblasen)
+var quest_target = null       # Ablageplatz fuer den Aufgaben-Gegenstand (Couchtisch)
+var bulbs: Array = []         # flackernde Lichter im Dunkeln
+var screens: Array = []       # Bildschirmlichter im Gaming-Raum
 var center := Vector3.ZERO
 var goal_center := Vector3.ZERO
-var low := 0.0
-var lower_from := 99
-var stair_top := -1
-var stair_bottom := -1
+var t := 0.0
 
 
 func build(g: Node, i: int) -> void:
 	game = g
 	index = i
 	data = LevelData.LEVELS[i]
-	low = data.get("lower_height", 0.0)
-	lower_from = data.get("lower_from_row", 99)
+	light_mode = data.get("light", "night")
+	wall_h = 1.4 if data.get("roof", false) else 2.6
+	start_yaw = deg_to_rad(data.get("start_yaw", -90.0))
 	_parse()
-	center = Vector3(COLS * TILE * 0.5, 0, ROWS * TILE * 0.5)
+	center = Vector3(cols * TILE * 0.5, 0, rows * TILE * 0.5)
 	_build_environment()
 	_build_floor()
 	_build_walls()
+	if data.get("roof", false):
+		_build_roof()
 	_build_objects()
 	_spawn_entities()
 
 
-# --- Karte lesen --------------------------------------------------------------------
+# --- Karte und Hoehen ---------------------------------------------------------------
 
 func _parse() -> void:
-	var rows: Array = data["map"]
+	var lines: Array = data["map"]
+	rows = lines.size()
+	cols = (lines[0] as String).length()
 	raw = []
-	for y in ROWS:
-		var line: String = rows[y]
+	for y in rows:
+		var line: String = lines[y]
 		var row: Array = []
-		for x in COLS:
+		for x in cols:
 			row.append(line[x])
 		raw.append(row)
+	# Hoehenziffern
+	flat = []
+	var hmap: Array = data.get("heights", [])
+	for y in rows:
+		var row: Array = []
+		for x in cols:
+			row.append(int((hmap[y] as String)[x]) if not hmap.is_empty() else 0)
+		flat.append(row)
+	for r in data.get("raise", []):
+		for y in range(r[1], r[3] + 1):
+			for x in range(r[0], r[2] + 1):
+				flat[y][x] = r[4]
 	grid = []
 	entities = []
-	for y in ROWS:
+	for y in rows:
 		var row: Array = []
-		for x in COLS:
+		for x in cols:
 			var ch: String = raw[y][x]
-			if ch in ["L", "w", "W", "K", "M", "P", "H", "F", "S", "R"]:
+			if ch in ENTITY_CHARS:
 				entities.append({"ch": ch, "x": x, "y": y})
 				ch = _floor_under(x, y)
-			if ch == "T":
-				if stair_top < 0:
-					stair_top = y
-				stair_bottom = y
 			row.append(ch)
 		grid.append(row)
+	min_h = 999.0
+	max_h = -999.0
+	for y in rows:
+		for x in cols:
+			if grid[y][x] != "#":
+				var h := float(flat[y][x]) * LevelData.STEP
+				min_h = minf(min_h, h)
+				max_h = maxf(max_h, h)
+	if min_h > max_h:
+		min_h = 0.0
+		max_h = 0.0
 
 
 func _floor_under(x: int, y: int) -> String:
-	var count := {".": 0, "~": 0, "_": 0}
+	var count := {".": 0, "~": 0, "_": 0, ":": 0, ";": 0}
 	for o in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		var n: Vector2i = Vector2i(x, y) + o
-		if n.x < 0 or n.y < 0 or n.x >= COLS or n.y >= ROWS:
+		if n.x < 0 or n.y < 0 or n.x >= cols or n.y >= rows:
 			continue
 		var ch: String = raw[n.y][n.x]
 		if count.has(ch):
 			count[ch] += 1
 	var best := "."
-	for k in ["~", "_"]:
+	for k in ["~", "_", ":", ";"]:
 		if count[k] > count[best]:
 			best = k
 	return best
 
 
 func tile(x: int, y: int) -> String:
-	if x < 0 or y < 0 or x >= COLS or y >= ROWS:
+	if x < 0 or y < 0 or x >= cols or y >= rows:
 		return "#"
 	return grid[y][x]
 
 
-## Bodenhoehe an einer Stelle (z in Metern), beruecksichtigt die Treppe.
-func height_at_z(z: float, row: int) -> float:
-	if row < lower_from:
-		return 0.0
-	if stair_top >= 0 and row >= stair_top and row <= stair_bottom:
-		var z0 := stair_top * TILE
-		var z1 := (stair_bottom + 1) * TILE
-		return lerpf(0.0, low, clampf((z - z0) / (z1 - z0), 0.0, 1.0))
-	return low
+func _walkable(ch: String) -> bool:
+	return ch in [".", "~", "_", "d", "T", "X", "Z", "g", ":", ";", "i", "G"]
+
+
+## Hoehe an Weltposition z im Feld (x, y). Treppen werden zwischen ihren Enden interpoliert.
+func height_at(x: int, y: int, z: float) -> float:
+	if tile(x, y) != "T":
+		return float(flat[y][x]) * LevelData.STEP
+	var y0 := y
+	while tile(x, y0 - 1) == "T":
+		y0 -= 1
+	var y1 := y
+	while tile(x, y1 + 1) == "T":
+		y1 += 1
+	var h_top := float(flat[maxi(y0 - 1, 0)][x]) * LevelData.STEP
+	var h_bot := float(flat[mini(y1 + 1, rows - 1)][x]) * LevelData.STEP
+	var z0 := y0 * TILE
+	var z1 := (y1 + 1) * TILE
+	return lerpf(h_top, h_bot, clampf((z - z0) / (z1 - z0), 0.0, 1.0))
 
 
 func tile_pos(x: int, y: int) -> Vector3:
 	var z := (y + 0.5) * TILE
-	var h := height_at_z(z, y) if tile(x, y) == "T" else (0.0 if y < lower_from else low)
-	return Vector3((x + 0.5) * TILE, h, z)
+	return Vector3((x + 0.5) * TILE, height_at(x, y, z), z)
 
 
 func on_stairs(pos: Vector3) -> bool:
-	var x := int(pos.x / TILE)
-	var y := int(pos.z / TILE)
-	return tile(x, y) == "T"
+	return tile(int(pos.x / TILE), int(pos.z / TILE)) == "T"
 
 
 # --- Licht und Umgebung ------------------------------------------------------------------
@@ -134,61 +179,112 @@ func on_stairs(pos: Vector3) -> bool:
 func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("1b1530")
+	env.background_color = Color("1b1530") if light_mode == "night" else Color("06050a")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("e8d8ff")
-	env.ambient_light_energy = 0.4
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.3
-	env.glow_hdr_threshold = 1.2
+	env.glow_intensity = 0.3 if light_mode == "night" else 0.6
+	env.glow_hdr_threshold = 1.2 if light_mode == "night" else 0.9
 	env.ssao_enabled = true
 	env.ssao_radius = 0.8
+	match light_mode:
+		"dark":
+			env.ambient_light_color = Color("8a90b8")
+			env.ambient_light_energy = 0.07
+			env.fog_enabled = true
+			env.fog_light_color = Color("0c0b14")
+			env.fog_density = 0.03
+		"dim":
+			env.ambient_light_color = Color("c8b8a0")
+			env.ambient_light_energy = 0.16
+			env.fog_enabled = true
+			env.fog_light_color = Color("2a2420")
+			env.fog_density = 0.02
+		_:
+			env.ambient_light_color = Color("e8d8ff")
+			env.ambient_light_energy = 0.4
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("d8dcff")
-	sun.light_energy = 0.45
-	sun.shadow_enabled = true
-	sun.rotation_degrees = Vector3(-62, 35, 0)
-	add_child(sun)
-	# Warme Lampen in den Raeumen
-	for ly in [3, 8]:
-		for lx in [4, 10, 16]:
-			if tile(lx, ly) == "#":
+	if light_mode != "dark":
+		var sun := DirectionalLight3D.new()
+		sun.light_color = Color("d8dcff")
+		sun.light_energy = 0.45 if light_mode == "night" else 0.12
+		sun.shadow_enabled = true
+		sun.rotation_degrees = Vector3(-62, 35, 0)
+		add_child(sun)
+	var has_bulbs := false
+	for y in rows:
+		for x in cols:
+			if tile(x, y) == "i":
+				has_bulbs = true
+	if has_bulbs or light_mode == "dark":
+		return
+	# Warme Lampen in den Raeumen (wo keine Gluehbirnen eingezeichnet sind)
+	for ly in range(3, rows, 5):
+		for lx in range(4, cols, 6):
+			if not _walkable(tile(lx, ly)):
 				continue
 			var lamp := OmniLight3D.new()
 			lamp.light_color = Color("ffc98a")
-			lamp.light_energy = 1.1
+			lamp.light_energy = 1.1 if light_mode == "night" else 0.4
 			lamp.omni_range = 6.5
-			lamp.position = tile_pos(lx, ly) + Vector3(0, 2.2, 0)
+			lamp.position = tile_pos(lx, ly) + Vector3(0, minf(2.2, wall_h + 0.6), 0)
 			add_child(lamp)
 
 
-# --- Boden ----------------------------------------------------------------------------
+func _process(delta: float) -> void:
+	t += delta
+	var heart := get_node_or_null("herz") as Node3D
+	if heart != null:
+		heart.rotation.y += delta * 1.5
+		heart.position.y = goal_center.y + 0.75 + sin(t * 3.0) * 0.08
+	# Gluehbirnen flackern im Dunkeln
+	for b in bulbs:
+		var light: OmniLight3D = b.light
+		var base: float = b.energy
+		var flick := 1.0
+		if light_mode == "dark":
+			flick = 0.85 + 0.15 * sin(t * 13.0 + b.phase) * sin(t * 7.3 + b.phase * 2.0)
+			if fmod(t + b.phase, 6.5) < 0.12:
+				flick = 0.15
+		light.light_energy = base * flick
+	for s in screens:
+		var l: OmniLight3D = s
+		l.light_color = Color.from_hsv(fmod(t * 0.05 + l.position.x * 0.1, 1.0), 0.7, 1.0)
 
-## Welche Bodenart ein Feld hat: Holz, Fliesen, Teppich oder dunkel (unter Waenden).
+
+# --- Boden -------------------------------------------------------------------------------
+
 func _floor_kind(ch: String) -> String:
 	match ch:
 		"~":
 			return "bath"
 		"_", "1", "2", "Z":
 			return "rug"
+		":":
+			return "concrete"
+		";":
+			return "carpet"
 		"#", "E":
 			return "dark"
 	return "wood"
 
 
 func _floor_tint(ch: String, x: int, y: int) -> Color:
-	if _floor_kind(ch) == "rug":
+	var kind := _floor_kind(ch)
+	if kind == "rug":
 		var style: String = data.get("rug", "rosa")
 		if style == "puzzle":
 			return PUZZLE[(x + y * 2) % PUZZLE.size()]
 		return Color("e57f9c") if style == "rosa" else Color("6f9fd6")
-	if ch == "#" or ch == "E":
+	if kind == "carpet":
+		return Color("3e4a7a")
+	if kind == "concrete":
+		return Color("8c8a86")
+	if kind == "dark":
 		return Color("3b2e4e")
-	return Color.WHITE
+	return data.get("floor_tint", Color.WHITE)
 
 
 static func _wood_texture() -> ImageTexture:
@@ -210,7 +306,8 @@ static func _wood_texture() -> ImageTexture:
 		for x in size:
 			var grain := noise.get_noise_2d(x * 0.15, y * 2.2) * 0.07
 			var base := Color("d9b083")
-			var c := base.lightened(shades[p] + grain) if shades[p] + grain > 0.0 else base.darkened(-(shades[p] + grain))
+			var v: float = shades[p] + grain
+			var c := base.lightened(v) if v > 0.0 else base.darkened(-v)
 			if in_plank == 0 or in_plank == plank_h - 1 or absi(x - int(joints[p])) < 1:
 				c = c.darkened(0.25)
 			img.set_pixel(x, y, c)
@@ -227,30 +324,32 @@ static func _tile_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-static func _fabric_texture() -> NoiseTexture2D:
+static func _noise_texture(freq: float, low: float) -> NoiseTexture2D:
 	var noise := FastNoiseLite.new()
-	noise.frequency = 0.3
+	noise.frequency = freq
 	var tex := NoiseTexture2D.new()
 	tex.noise = noise
 	tex.seamless = true
 	tex.width = 128
 	tex.height = 128
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.88, 0.88, 0.88))
+	ramp.set_color(0, Color(low, low, low))
 	ramp.set_color(1, Color(1, 1, 1))
 	tex.color_ramp = ramp
 	return tex
 
 
 func _build_floor() -> void:
+	var kinds := ["wood", "bath", "rug", "concrete", "carpet", "dark"]
 	var tools := {}
-	for kind in ["wood", "bath", "rug", "dark"]:
+	var count := {}
+	for kind in kinds:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		tools[kind] = st
-	var count := {"wood": 0, "bath": 0, "rug": 0, "dark": 0}
-	for y in ROWS:
-		for x in COLS:
+		count[kind] = 0
+	for y in rows:
+		for x in cols:
 			var ch := tile(x, y)
 			var kind := _floor_kind(ch)
 			var st: SurfaceTool = tools[kind]
@@ -261,18 +360,12 @@ func _build_floor() -> void:
 				var x1 := (x + 1) * TILE
 				var z0 := y * TILE + k * TILE / bands
 				var z1 := y * TILE + (k + 1) * TILE / bands
-				var h0: float
-				var h1: float
-				if ch == "T":
-					h0 = height_at_z(z0, y)
-					h1 = height_at_z(z1, y)
-				else:
-					h0 = 0.0 if y < lower_from else low
-					h1 = h0
+				var h0 := height_at(x, y, z0)
+				var h1 := height_at(x, y, z1)
 				var col := _floor_tint(ch, x, y)
 				if ch == "T":
 					col = Color(0.92, 0.85, 0.8) if k % 2 == 0 else Color.WHITE
-				var normal := Vector3(0, z1 - z0, -(h1 - h0)).normalized() if ch == "T" else Vector3.UP
+				var normal := Vector3(0, z1 - z0, -(h1 - h0)).normalized()
 				var quad := [Vector3(x0, h0, z0), Vector3(x1, h0, z0), Vector3(x1, h1, z1), Vector3(x0, h1, z1)]
 				for idx in [0, 1, 2, 0, 2, 3]:
 					st.set_color(col)
@@ -280,19 +373,21 @@ func _build_floor() -> void:
 					var p: Vector3 = quad[idx]
 					st.set_uv(Vector2(p.x, p.z) / TILE)
 					st.add_vertex(p)
-	var textures := {"wood": _wood_texture(), "bath": _tile_texture(), "rug": _fabric_texture(), "dark": null}
-	var scales := {"wood": Vector3(0.5, 0.5, 1), "bath": Vector3(1, 1, 1), "rug": Vector3(2, 2, 1), "dark": Vector3.ONE}
+	var textures := {"wood": _wood_texture(), "bath": _tile_texture(), "rug": _noise_texture(0.3, 0.88),
+		"concrete": _noise_texture(0.15, 0.7), "carpet": _noise_texture(0.4, 0.8), "dark": null}
+	var scales := {"wood": Vector3(0.5, 0.5, 1), "bath": Vector3(1, 1, 1), "rug": Vector3(2, 2, 1),
+		"concrete": Vector3(0.7, 0.7, 1), "carpet": Vector3(2, 2, 1), "dark": Vector3.ONE}
 	var all := SurfaceTool.new()
 	all.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for kind in tools:
+	for kind in kinds:
 		if count[kind] == 0:
 			continue
-		var mesh: ArrayMesh = tools[kind].commit()
+		var mesh: ArrayMesh = (tools[kind] as SurfaceTool).commit()
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
-		m.roughness = 0.9 if kind == "rug" else 0.7
+		m.roughness = 0.9 if kind in ["rug", "carpet", "concrete"] else 0.7
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if textures[kind] != null:
 			m.albedo_texture = textures[kind]
@@ -309,93 +404,180 @@ func _build_floor() -> void:
 	cs.shape = shape
 	body.add_child(cs)
 	add_child(body)
-	# Dicke Bodenplatten unter den flachen Bereichen, damit niemand durch den Boden faellt
-	var upper_rows := mini(lower_from, ROWS)
-	_add_slab(Rect2(0, 0, COLS * TILE, upper_rows * TILE), 0.0)
-	if lower_from < ROWS:
-		_add_slab(Rect2(0, lower_from * TILE, COLS * TILE, (ROWS - lower_from) * TILE), low, stair_top, stair_bottom)
+	_build_slabs()
 
 
-## Platte von 1 m Dicke unter der Bodenhoehe top. Treppenfelder werden ausgespart.
-func _add_slab(area: Rect2, top: float, skip_from: int = -1, skip_to: int = -1) -> void:
-	var parts: Array = [area]
-	if skip_from >= 0:
-		# Bereich der Treppe (Spalten mit "T") aus der Platte herausnehmen
-		var cols: Array = []
-		for x in COLS:
-			if tile(x, skip_from) == "T":
-				cols.append(x)
-		if not cols.is_empty():
-			var x0: float = cols.front() * TILE
-			var x1: float = (cols.back() + 1) * TILE
-			var z1 := (skip_to + 1) * TILE
-			parts = [
-				Rect2(area.position.x, area.position.y, x0 - area.position.x, area.size.y),
-				Rect2(x1, area.position.y, area.end.x - x1, area.size.y),
-				Rect2(x0, z1, x1 - x0, area.end.y - z1),
-			]
-	for r: Rect2 in parts:
-		if r.size.x <= 0.0 or r.size.y <= 0.0:
-			continue
-		var slab := StaticBody3D.new()
-		slab.collision_layer = Layers.WORLD
-		slab.collision_mask = 0
-		slab.position = Vector3(r.get_center().x, top - 0.5, r.get_center().y)
-		var cs := CollisionShape3D.new()
-		var b := BoxShape3D.new()
-		b.size = Vector3(r.size.x, 1.0, r.size.y)
-		cs.shape = b
-		slab.add_child(cs)
-		add_child(slab)
+## Dicke Bodenplatten unter allen flachen Feldern, damit niemand durch den Boden faellt.
+func _build_slabs() -> void:
+	for y in rows:
+		var x := 0
+		while x < cols:
+			if tile(x, y) == "T":
+				x += 1
+				continue
+			var start := x
+			var h: int = flat[y][x]
+			while x < cols and tile(x, y) != "T" and flat[y][x] == h:
+				x += 1
+			var top := float(h) * LevelData.STEP
+			var slab := StaticBody3D.new()
+			slab.collision_layer = Layers.WORLD
+			slab.collision_mask = 0
+			slab.position = Vector3((start + x) * TILE * 0.5, top - 0.5, (y + 0.5) * TILE)
+			var cs := CollisionShape3D.new()
+			var b := BoxShape3D.new()
+			b.size = Vector3((x - start) * TILE, 1.0, TILE)
+			cs.shape = b
+			slab.add_child(cs)
+			add_child(slab)
 
 
-# --- Waende ---------------------------------------------------------------------------
+# --- Waende und Dach ---------------------------------------------------------------------
 
 func _is_wallish(ch: String) -> bool:
 	return ch == "#" or ch == "E"
 
 
+func _wall_top() -> float:
+	return max_h + wall_h
+
+
 func _build_walls() -> void:
-	var base := low - 0.1 if lower_from < 99 else 0.0
+	var base := min_h - 0.1
+	var top := _wall_top()
 	var wall_col: Color = data.get("wall", Color("e7b9c9"))
 	var wall_mat := Models.mat(wall_col, 0.9)
 	var cap_mat := Models.mat(Color("3b2e4e"), 0.9)
 	var base_mat := Models.mat(Color("f4ead8"), 0.7)
-	for y in ROWS:
+	for y in rows:
 		var x := 0
-		while x < COLS:
+		while x < cols:
 			if not _is_wallish(tile(x, y)):
 				x += 1
 				continue
 			var start := x
-			while x < COLS and _is_wallish(tile(x, y)):
+			while x < cols and _is_wallish(tile(x, y)):
 				x += 1
 			var length := (x - start) * TILE
 			var c := Vector3(start * TILE + length * 0.5, 0, (y + 0.5) * TILE)
-			_add_box(c + Vector3(0, (base + WALL_H) * 0.5, 0), Vector3(length, WALL_H - base, TILE), wall_mat, true)
-			_add_box(c + Vector3(0, WALL_H + 0.03, 0), Vector3(length + 0.02, 0.06, TILE + 0.02), cap_mat, false)
-	# Fussleisten dort, wo Boden an die Wand grenzt
-	for y in ROWS:
-		for x in COLS:
+			_add_box(c + Vector3(0, (base + top) * 0.5, 0), Vector3(length, top - base, TILE), wall_mat, true)
+			if not data.get("roof", false):
+				_add_box(c + Vector3(0, top + 0.03, 0), Vector3(length + 0.02, 0.06, TILE + 0.02), cap_mat, false)
+	# Fussleisten, wo Boden an die Wand grenzt
+	for y in rows:
+		for x in cols:
 			if not _is_wallish(tile(x, y)):
 				continue
 			for o in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 				var nx: int = x + o.x
 				var ny: int = y + o.y
 				var nch := tile(nx, ny)
-				if _is_wallish(nch) or nch == "D" or nx < 0 or ny < 0 or nx >= COLS or ny >= ROWS:
+				if _is_wallish(nch) or nch == "D" or nch == "T" or nx < 0 or ny < 0 or nx >= cols or ny >= rows:
 					continue
 				var h := tile_pos(nx, ny).y
 				var p := Vector3((x + 0.5) * TILE + o.x * TILE * 0.5, h + 0.06, (y + 0.5) * TILE + o.y * TILE * 0.5)
 				var size := Vector3(0.04, 0.12, TILE) if o.x != 0 else Vector3(TILE, 0.12, 0.04)
 				_add_box(p, size, base_mat, false)
 	# Tueren in Waenden: Sturz ueber der Oeffnung
-	for y in ROWS:
-		for x in COLS:
+	for y in rows:
+		for x in cols:
 			var ch := tile(x, y)
-			if ch == "D" or ch == "d" and _is_wallish(tile(x - 1, y)) or ch == "d" and _is_wallish(tile(x, y - 1)):
+			if ch == "D" or ch == "d" and (_is_wallish(tile(x - 1, y)) or _is_wallish(tile(x, y - 1))):
 				var c := tile_pos(x, y)
-				_add_box(Vector3(c.x, (DOOR_H + WALL_H) * 0.5, c.z), Vector3(TILE, WALL_H - DOOR_H, TILE), wall_mat, true)
+				var bottom := c.y + DOOR_H
+				if top > bottom:
+					_add_box(Vector3(c.x, (bottom + top) * 0.5, c.z), Vector3(TILE, top - bottom, TILE), wall_mat, true)
+
+
+## Satteldach ueber dem ganzen Stockwerk: First in der Mitte (entlang x), unten auf den Waenden.
+func _build_roof() -> void:
+	var w := cols * TILE
+	var d := rows * TILE
+	var eave := max_h + wall_h
+	var ridge := eave + 1.9
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := [
+		[Vector3(0, eave, 0), Vector3(w, eave, 0), Vector3(w, ridge, d * 0.5), Vector3(0, ridge, d * 0.5)],
+		[Vector3(0, ridge, d * 0.5), Vector3(w, ridge, d * 0.5), Vector3(w, eave, d), Vector3(0, eave, d)],
+	]
+	for q in pts:
+		for idx in [0, 1, 2, 0, 2, 3]:
+			var p: Vector3 = q[idx]
+			st.set_uv(Vector2(p.x, p.z + p.y) / TILE)
+			st.add_vertex(p)
+	# Giebel an beiden Enden
+	for gx in [0.0, w]:
+		for p in [Vector3(gx, eave, 0), Vector3(gx, ridge, d * 0.5), Vector3(gx, eave, d)]:
+			st.set_uv(Vector2(p.z, p.y) / TILE)
+			st.add_vertex(p)
+	st.generate_normals()
+	var mesh := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _wood_texture()
+	m.albedo_color = Color(0.55, 0.45, 0.38)
+	m.uv1_scale = Vector3(0.5, 0.5, 1)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.95
+	mi.material_override = m
+	add_child(mi)
+	var body := StaticBody3D.new()
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var shape := mesh.create_trimesh_shape()
+	shape.backface_collision = true
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+	# Dachbalken
+	var beam := Models.mat(Color("6b4f3a"), 0.9)
+	for i in range(1, cols, 3):
+		var x := i * TILE
+		_add_box(Vector3(x, (eave + ridge) * 0.5, d * 0.25), Vector3(0.12, 0.12, sqrt(pow(d * 0.5, 2) + pow(ridge - eave, 2))), beam, false).rotation.x = -atan2(ridge - eave, d * 0.5)
+		_add_box(Vector3(x, (eave + ridge) * 0.5, d * 0.75), Vector3(0.12, 0.12, sqrt(pow(d * 0.5, 2) + pow(ridge - eave, 2))), beam, false).rotation.x = atan2(ridge - eave, d * 0.5)
+	# Kleines Fenster im Giebel: Mondlicht faellt schraeg herein
+	var moon := SpotLight3D.new()
+	moon.light_color = Color("b8c8ff")
+	moon.light_energy = 3.0
+	moon.spot_range = w * 1.2
+	moon.spot_angle = 28.0
+	moon.shadow_enabled = true
+	moon.position = Vector3(w - 0.3, (eave + ridge) * 0.5, d * 0.5)
+	moon.rotation_degrees = Vector3(-25, 90, 0)
+	add_child(moon)
+	var window := MeshInstance3D.new()
+	var pane := QuadMesh.new()
+	pane.size = Vector2(0.9, 0.7)
+	window.mesh = pane
+	window.material_override = Models.mat(Color("9fb4ff"), 0.3, 2.5)
+	window.position = Vector3(w - 0.02, (eave + ridge) * 0.5, d * 0.5)
+	window.rotation_degrees = Vector3(0, -90, 0)
+	add_child(window)
+	# Staubflusen in der Luft
+	var dust := CPUParticles3D.new()
+	dust.amount = 160
+	dust.lifetime = 9.0
+	dust.preprocess = 9.0
+	var mote := SphereMesh.new()
+	mote.radius = 0.012
+	mote.height = 0.024
+	dust.mesh = mote
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.albedo_color = Color(1, 0.95, 0.85, 0.55)
+	dust.material_override = dm
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(w * 0.45, 1.0, d * 0.4)
+	dust.gravity = Vector3(0, -0.01, 0)
+	dust.initial_velocity_min = 0.02
+	dust.initial_velocity_max = 0.06
+	dust.spread = 180.0
+	dust.position = Vector3(w * 0.5, max_h + 1.2, d * 0.5)
+	add_child(dust)
 
 
 func _add_box(pos: Vector3, size: Vector3, material: Material, collide: bool, layer: int = Layers.WORLD) -> Node3D:
@@ -424,6 +606,8 @@ func _add_box(pos: Vector3, size: Vector3, material: Material, collide: bool, la
 ## Tatsaechliche Groesse eines Moebelstuecks (Modelle werden ohne Verzerren eingepasst).
 func _real_size(piece: Node3D) -> Vector3:
 	var s := Models.measure(piece).size * piece.scale.x
+	if absf(sin(piece.rotation.y)) > 0.7:
+		s = Vector3(s.z, s.y, s.x)
 	return Vector3(maxf(s.x, 0.3), maxf(s.y, 0.3), maxf(s.z, 0.3))
 
 
@@ -446,42 +630,110 @@ func _wall_along_x(x: int, y: int) -> bool:
 	return _is_wallish(tile(x - 1, y)) or _is_wallish(tile(x + 1, y))
 
 
+## Drehung, damit die Vorderseite eines Moebels zu einem freien Nachbarfeld zeigt.
+func _face_open(x: int, y: int) -> float:
+	for pair in [[Vector2i(0, 1), PI], [Vector2i(0, -1), 0.0], [Vector2i(1, 0), -PI * 0.5], [Vector2i(-1, 0), PI * 0.5]]:
+		var o: Vector2i = pair[0]
+		if _walkable(tile(x + o.x, y + o.y)):
+			return pair[1]
+	return 0.0
+
+
+func _place(piece: Node3D, pos: Vector3, yaw: float) -> void:
+	piece.position = pos
+	piece.rotation.y = yaw
+	add_child(piece)
+	_add_blocker(pos, _real_size(piece))
+
+
 func _build_objects() -> void:
-	for y in ROWS:
-		for x in COLS:
+	var o_style: String = data.get("o_style", "kommode")
+	for y in rows:
+		for x in cols:
 			var ch := tile(x, y)
 			var p := tile_pos(x, y)
-			match ch:
-				"b":
-					if tile(x - 1, y) != "b" and tile(x, y - 1) != "b":
-						var w := 1
-						while tile(x + w, y) == "b":
-							w += 1
-						var h := 1
-						while tile(x, y + h) == "b":
-							h += 1
-						var size := Vector3(w * TILE * 0.95, 1.05, h * TILE * 0.95)
-						var crib := Models.crib(size)
-						crib.position = p + Vector3((w - 1) * TILE * 0.5, 0, (h - 1) * TILE * 0.5)
-						add_child(crib)
-						_add_blocker(crib.position, _real_size(crib))
-				"o":
-					if tile(x - 1, y) != "o":
-						var run := 1
-						while tile(x + run, y) == "o":
-							run += 1
-						var size := Vector3(run * TILE * 0.95, 0.9 if index != 3 else 0.85, TILE * 0.7)
-						var piece := Models.sofa(size) if index == 3 else Models.dresser(size)
-						piece.position = p + Vector3((run - 1) * TILE * 0.5, 0, 0)
-						var open_below := tile(x, y + 1) != "#"
-						piece.rotation.y = PI if open_below else 0.0
+			if ch in BLOCK_CHARS and tile(x - 1, y) != ch and tile(x, y - 1) != ch:
+				var w := 1
+				while tile(x + w, y) == ch:
+					w += 1
+				var h := 1
+				while tile(x, y + h) == ch:
+					h += 1
+				var size := Vector3(w * TILE * 0.95, 1.0, h * TILE * 0.95)
+				var piece: Node3D
+				match ch:
+					"b":
+						size.y = 1.05
+						piece = Models.crib(size)
+					"e":
+						size.y = 0.9
+						piece = Models.parents_bed(size)
+					"a":
+						size.y = 0.7
+						piece = Models.bathtub(size)
+					"A":
+						size.y = 1.3
+						piece = Models.car(size)
+					"V":
+						size.y = 0.45
+						size.z = TILE * 0.7
+						piece = Models.coffee_table(size)
+					_:
+						size.y = 0.8
+						piece = Models.dining_table(size)
+				var block_pos := p + Vector3((w - 1) * TILE * 0.5, 0, (h - 1) * TILE * 0.5)
+				_place(piece, block_pos, 0.0)
+				if ch == "V":
+					quest_target = block_pos + Vector3(0, size.y + 0.03, 0)
+			elif ch in RUN_CHARS and tile(x - 1, y) != ch:
+				var run := 1
+				while tile(x + run, y) == ch:
+					run += 1
+				var piece: Node3D
+				match ch:
+					"z":
+						piece = Models.kitchen(Vector3(run * TILE * 0.95, 0.95, TILE * 0.7))
+					"v":
+						piece = Models.gaming_desk(Vector3(run * TILE * 0.95, 0.8, TILE * 0.7))
+					_:
+						var size := Vector3(run * TILE * 0.95, 0.9, TILE * 0.7)
+						piece = Models.sofa(size) if o_style == "sofa" else Models.dresser(size)
+				var yaw := PI if _walkable(tile(x, y + 1)) else 0.0
+				_place(piece, p + Vector3((run - 1) * TILE * 0.5, 0, 0), yaw)
+				if ch == "v":
+					for i in run:
+						var glow := OmniLight3D.new()
+						glow.light_energy = 1.4
+						glow.omni_range = 3.5
+						glow.position = tile_pos(x + i, y) + Vector3(0, 1.1, 0)
+						add_child(glow)
+						screens.append(glow)
+			elif ch in SINGLE_CHARS:
+				var yaw := _face_open(x, y)
+				var piece: Node3D
+				match ch:
+					"t":
+						piece = Models.toys(x * 31 + y * 17 + index)
+						piece.position = p
 						add_child(piece)
-						_add_blocker(piece.position, _real_size(piece))
-				"t":
-					var toys := Models.toys(x * 31 + y * 17 + index)
-					toys.position = p
-					add_child(toys)
-					_add_blocker(p, Vector3(TILE * 0.85, 0.5, TILE * 0.85))
+						_add_blocker(p, Vector3(TILE * 0.85, 0.5, TILE * 0.85))
+						continue
+					"k":
+						piece = Models.boxes()
+					"r":
+						piece = Models.chest()
+					"m":
+						piece = Models.washer()
+					"q":
+						piece = Models.toilet()
+					"j":
+						piece = Models.wardrobe()
+					_:
+						piece = Models.shelf()
+				_place(piece, p, yaw)
+			match ch:
+				"i":
+					_build_bulb(p)
 				"D":
 					var door := DoorScript.new() as Door
 					door.position = p
@@ -496,8 +748,7 @@ func _build_objects() -> void:
 					if not _wall_along_x(x, y):
 						leaf.rotation.y = PI * 0.5
 					add_child(leaf)
-					var panel := Models.part(leaf, Models.box(Vector3(TILE - 0.06, DOOR_H - 0.02, 0.07)), Color("a8713f"), Vector3(-TILE * 0.5 + 0.04, DOOR_H * 0.5, TILE * 0.5 - 0.04), Vector3(0, PI * 0.5, 0))
-					panel.name = "offene_tuer"
+					Models.part(leaf, Models.box(Vector3(TILE - 0.06, DOOR_H - 0.02, 0.07)), Color("a8713f"), Vector3(-TILE * 0.5 + 0.04, DOOR_H * 0.5, TILE * 0.5 - 0.04), Vector3(0, PI * 0.5, 0))
 				"E":
 					var deco := Node3D.new()
 					deco.position = p + Vector3(TILE * 0.5 + 0.02, 0, 0)
@@ -518,7 +769,8 @@ func _build_objects() -> void:
 							gate.tiles.append(tile_pos(x + i, y))
 						gates.append(gate)
 				"X":
-					_build_exit(p, x, y)
+					if tile(x - 1, y) != "X" and tile(x, y - 1) != "X":
+						_build_exit(p, x, y)
 				"Z":
 					goal_center = p
 					_build_goal(p)
@@ -527,6 +779,7 @@ func _build_objects() -> void:
 					sitter.position = p
 					sitter.rotation.y = -PI * 0.5 if ch == "1" else PI * 0.5
 					add_child(sitter)
+					sitters["Mama" if ch == "1" else "Papa"] = sitter
 					var tag := Label3D.new()
 					tag.text = "Mama" if ch == "1" else "Papa"
 					tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -539,14 +792,39 @@ func _build_objects() -> void:
 					_add_blocker(p, Vector3(TILE * 0.7, 1.0, TILE * 0.7))
 
 
+func _build_bulb(p: Vector3) -> void:
+	var ceiling := _wall_top() if not data.get("roof", false) else p.y + 2.4
+	var lamp_y := minf(p.y + 2.3, ceiling - 0.1)
+	var bulb := Models.bulb()
+	bulb.position = Vector3(p.x, lamp_y - 0.35, p.z)
+	add_child(bulb)
+	var light := OmniLight3D.new()
+	light.light_color = Color("ffbe6e")
+	var energy := 1.6 if light_mode == "dark" else 1.2
+	light.light_energy = energy
+	light.omni_range = 6.0
+	light.shadow_enabled = light_mode == "dark"
+	light.position = Vector3(p.x, lamp_y - 0.45, p.z)
+	add_child(light)
+	bulbs.append({"light": light, "energy": energy, "phase": randf() * 10.0})
+
+
+## Ausgang (Treppe). Belegen mehrere X-Felder einen Block, gibt es nur einen Ausgang ueber allen.
 func _build_exit(p: Vector3, x: int, y: int) -> void:
+	var w := 1
+	while tile(x + w, y) == "X":
+		w += 1
+	var h := 1
+	while tile(x, y + h) == "X":
+		h += 1
+	var c := p + Vector3((w - 1) * TILE * 0.5, 0, (h - 1) * TILE * 0.5)
 	var area := Area3D.new()
 	area.collision_layer = 0
 	area.collision_mask = Layers.LUNA
-	area.position = p
+	area.position = c
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(TILE * 0.8, 1.0, TILE * 0.8)
+	shape.size = Vector3(w * TILE * 0.8, 1.0, h * TILE * 0.8)
 	cs.shape = shape
 	cs.position.y = 0.5
 	area.add_child(cs)
@@ -556,25 +834,26 @@ func _build_exit(p: Vector3, x: int, y: int) -> void:
 			game.reach_exit())
 	var glow := MeshInstance3D.new()
 	var quad := PlaneMesh.new()
-	quad.size = Vector2(TILE * 0.9, TILE * 0.9)
+	quad.size = Vector2(w * TILE * 0.9, h * TILE * 0.9)
 	glow.mesh = quad
 	glow.material_override = Models.mat(Color(1.0, 0.85, 0.45), 0.5, 2.0)
-	glow.position = p + Vector3(0, 0.02, 0)
+	glow.position = c + Vector3(0, 0.02, 0)
 	add_child(glow)
-	var arrow := Label3D.new()
-	arrow.text = "Weiter ➜"
-	arrow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	arrow.font_size = 72
-	arrow.pixel_size = 0.005
-	arrow.outline_size = 14
-	arrow.modulate = Color("fff2b0")
-	arrow.position = p + Vector3(0, 1.0, 0)
-	add_child(arrow)
+	var sign := Label3D.new()
+	sign.text = data.get("exit_label", "Weiter ➜")
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.font_size = 72
+	sign.pixel_size = 0.005
+	sign.outline_size = 14
+	sign.modulate = Color("fff2b0")
+	sign.position = c + Vector3(0, 1.3, 0)
+	sign.visibility_range_begin = 2.2
+	add_child(sign)
 	var light := OmniLight3D.new()
 	light.light_color = Color("ffd98a")
 	light.light_energy = 1.5
 	light.omni_range = 3.0
-	light.position = p + Vector3(0, 0.8, 0)
+	light.position = c + Vector3(0, 0.8, 0)
 	add_child(light)
 
 
@@ -605,13 +884,6 @@ func _build_goal(p: Vector3) -> void:
 	add_child(light)
 
 
-func _process(delta: float) -> void:
-	var heart := get_node_or_null("herz") as Node3D
-	if heart != null:
-		heart.rotation.y += delta * 1.5
-		heart.position.y = goal_center.y + 0.75 + sin(Time.get_ticks_msec() * 0.003) * 0.08
-
-
 # --- Figuren ---------------------------------------------------------------------------
 
 func _patrol_end(x: int, y: int, dir: Vector2i) -> Vector2i:
@@ -619,6 +891,65 @@ func _patrol_end(x: int, y: int, dir: Vector2i) -> Vector2i:
 	while PARENT_TILES.has(tile(c.x + dir.x, c.y + dir.y)):
 		c += dir
 	return c
+
+
+## Moegliche Plaetze fuer den Wachhund: flacher, freier Boden, mindestens min_dist von Luna weg,
+## nicht direkt an Ausgang, Treppe, Gegenstaenden oder anderen Figuren. Mit Blickrichtung ins Freie.
+func dog_spots(luna_pos: Vector3, min_dist: float) -> Array:
+	var spots: Array = []
+	var free_floor := [".", "~", "_", ":", ";", "i"]
+	var avoid: Array = []
+	for n in pickups + npcs + parents + stools:
+		if is_instance_valid(n):
+			avoid.append((n as Node3D).global_position)
+	for y in rows:
+		for x in cols:
+			if not tile(x, y) in free_floor:
+				continue
+			var near_special := false
+			for oy in range(-1, 2):
+				for ox in range(-1, 2):
+					if tile(x + ox, y + oy) in ["X", "T", "G", "Z", "D"]:
+						near_special = true
+			if near_special:
+				continue
+			var p := tile_pos(x, y)
+			if p.distance_to(luna_pos) < min_dist:
+				continue
+			var crowded := false
+			for a in avoid:
+				if (a as Vector3).distance_to(p) < 1.8:
+					crowded = true
+			if crowded:
+				continue
+			# Blickrichtung: dorthin, wo am meisten freier Boden ist
+			var best_yaw := 0.0
+			var best_free := -1
+			for pair in [[Vector2i(0, 1), PI], [Vector2i(0, -1), 0.0], [Vector2i(1, 0), -PI * 0.5], [Vector2i(-1, 0), PI * 0.5]]:
+				var o: Vector2i = pair[0]
+				var free := 0
+				for k in range(1, 5):
+					if _walkable(tile(x + o.x * k, y + o.y * k)):
+						free += 1
+					else:
+						break
+				if free > best_free:
+					best_free = free
+					best_yaw = pair[1]
+			if best_free >= 1:
+				spots.append({"pos": p, "yaw": best_yaw})
+	return spots
+
+
+## Eine Windel (oder ein anderer Gegner) an einer Weltposition erzeugen.
+func spawn_enemy(kind: String, pos: Vector3) -> Node3D:
+	var enemy := WindelScript.new() as Windel
+	enemy.position = pos
+	add_child(enemy)
+	enemy.setup(kind, game)
+	enemy.home = pos
+	windeln.append(enemy)
+	return enemy
 
 
 func _spawn_entities() -> void:
@@ -637,19 +968,21 @@ func _spawn_entities() -> void:
 				add_child(stool)
 				stool.setup()
 				stools.append(stool)
-			"F", "S", "R":
+			"B", "N":
+				var npc := NpcScript.new() as NPC
+				npc.position = p
+				add_child(npc)
+				npc.setup("Wölkchen" if ch == "B" else "Luni", game)
+				npc.rotation.y = start_yaw + PI
+				npcs.append(npc)
+				if ch == "B":
+					_add_blocker(p, Vector3(TILE * 0.8, 1.1, TILE * 0.8))
+			"F", "S", "R", "U", "Y", "Q":
 				var pick := PickupScript.new() as Pickup
 				pick.position = p
 				add_child(pick)
 				pick.setup(ch, game)
 				pickups.append(pick)
-			"w", "W", "K":
-				var windel := WindelScript.new() as Windel
-				windel.position = p
-				add_child(windel)
-				windel.setup({"w": "windel", "W": "stinke", "K": "koenig"}[ch], game)
-				windel.home = p
-				windeln.append(windel)
 			"M", "P":
 				var d: Vector2i = dirs.get(ch, Vector2i.RIGHT)
 				var end_b := _patrol_end(x, y, d)
@@ -659,3 +992,6 @@ func _spawn_entities() -> void:
 				add_child(parent)
 				parent.setup("Mama" if ch == "M" else "Papa", game, tile_pos(end_a.x, end_a.y), tile_pos(end_b.x, end_b.y), Vector3(d.x, 0, d.y))
 				parents.append(parent)
+			_:
+				if ENEMY_KINDS.has(ch):
+					spawn_enemy(ENEMY_KINDS[ch], p)

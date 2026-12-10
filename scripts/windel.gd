@@ -5,13 +5,27 @@ extends CharacterBody3D
 const Models := preload("res://scripts/models.gd")
 const Layers := preload("res://scripts/props.gd")
 const CHASE_RANGE := 6.0
+## Lebenspunkte, Tempo, Kollisionsradius, Reichweite fuer Treffer bei Luna
+const STATS := {
+	"windel": [1, 1.0, 0.22, 0.55], "stinke": [2, 0.85, 0.22, 0.55], "koenig": [3, 0.6, 0.38, 0.75],
+	"strampler": [2, 0.8, 0.26, 0.6], "socke": [1, 1.3, 0.2, 0.5],
+	"staubball": [2, 0.9, 0.3, 0.6], "staubchen": [1, 1.2, 0.16, 0.45],
+}
+const GROUND_KINDS := ["strampler", "socke", "staubball", "staubchen"]
+const ROLLING_KINDS := ["staubball", "staubchen"]
 
 var kind := "windel"
 var hp := 1
 var max_hp := 1
 var speed := 1.0
+var radius := 0.22
+var reach := 0.55
+var roll := 0.0
+var ball_half := 0.0          # halbe Hoehe eines Staubballs (Rollpunkt)
 var game: Node
 var model: Node3D
+var facing: Node3D            # wird zur Blickrichtung gedreht
+var roll_pivot: Node3D        # nur bei Staubbaellen: Drehpunkt in der Mitte
 var home := Vector3.ZERO
 var wander_to := Vector3.ZERO
 var wander_t := 0.0
@@ -27,28 +41,36 @@ func setup(k: String, g: Node) -> void:
 	kind = k
 	game = g
 	t = randf() * TAU
-	match k:
-		"stinke":
-			hp = 2
-			speed = 0.85
-		"koenig":
-			hp = 3
-			speed = 0.6
-		_:
-			hp = 1
-			speed = 1.0
+	var stats: Array = STATS.get(k, STATS["windel"])
+	hp = stats[0]
+	speed = stats[1]
+	radius = stats[2]
+	reach = stats[3]
 	max_hp = hp
 	collision_layer = Layers.ENEMY
 	collision_mask = Layers.WORLD | Layers.ENEMY | Layers.STOOL | Layers.DOOR | Layers.GATE
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var shape := CollisionShape3D.new()
 	var s := SphereShape3D.new()
-	s.radius = 0.38 if k == "koenig" else 0.22
+	s.radius = radius
 	shape.shape = s
-	shape.position = Vector3(0, 0.4, 0)
+	shape.position = Vector3(0, maxf(radius, 0.25), 0)
 	add_child(shape)
-	model = Models.windel(k)
-	add_child(model)
+	model = Models.enemy(k)
+	if k in ROLLING_KINDS:
+		# Staubbaelle rollen um ihre Mitte: Blickrichtung -> Rollpunkt in halber Hoehe -> Modell.
+		# (Das Modell selbst hat seinen Ursprung unten; um den gedreht, taucht es in den Boden.)
+		ball_half = maxf(Models.measure(model).size.y * 0.5, 0.05)
+		facing = Node3D.new()
+		add_child(facing)
+		roll_pivot = Node3D.new()
+		roll_pivot.position.y = ball_half
+		facing.add_child(roll_pivot)
+		roll_pivot.add_child(model)
+		model.position.y = -ball_half
+	else:
+		add_child(model)
+		facing = model
 	if k == "stinke":
 		var puff := CPUParticles3D.new()
 		puff.amount = 10
@@ -92,9 +114,9 @@ func _physics_process(delta: float) -> void:
 	t += delta
 	hit_cd -= delta
 	flash = maxf(0.0, flash - delta)
-	model.position.y = 0.2 + sin(t * 3.0) * 0.06
-	model.rotation.z = sin(t * 2.2) * 0.1
-	model.scale = Vector3.ONE * (1.0 + flash * 0.4)
+	model.scale = Vector3.ONE
+	_animate_body(delta)
+	model.scale *= 1.0 + flash * 0.4
 	if not game.is_playing():
 		return
 	var luna: Node3D = game.luna
@@ -105,7 +127,18 @@ func _physics_process(delta: float) -> void:
 	var v := Vector3.ZERO
 	var eye := global_position + Vector3(0, 0.4, 0)
 	stun = maxf(0.0, stun - delta)
-	if stun > 0.0:
+	# Vor Luni haben die dreckigen Babykleider Angst: sie fliehen und greifen nicht an.
+	var fleeing := false
+	var dog: Node3D = game.companion_node()
+	if dog != null and kind in ["strampler", "socke"]:
+		var from_dog := global_position - dog.global_position
+		from_dog.y = 0.0
+		if from_dog.length() < 3.0:
+			fleeing = true
+			v = from_dog.normalized() * speed * 1.3
+	if fleeing:
+		pass
+	elif stun > 0.0:
 		# benommen oder auf dem Rueckzug: nicht jagen
 		v = Vector3.ZERO
 	elif d < CHASE_RANGE and absf(dy) < 1.0 and game.can_see(eye, luna.global_position + Vector3(0, 0.25, 0)):
@@ -124,11 +157,30 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	var look := v if v.length() > 0.05 else to
 	if look.length() > 0.05:
-		model.rotation.y = lerp_angle(model.rotation.y, atan2(-look.x, -look.z), minf(1.0, 5.0 * delta))
-	var reach := 0.75 if kind == "koenig" else 0.55
-	if d < reach and absf(dy) < 0.8 and hit_cd <= 0.0 and stun <= 0.0:
+		facing.rotation.y = lerp_angle(facing.rotation.y, atan2(-look.x, -look.z), minf(1.0, 5.0 * delta))
+	roll += Vector3(velocity.x, 0, velocity.z).length() * delta / maxf(ball_half, 0.1)
+	if d < reach and absf(dy) < 0.8 and hit_cd <= 0.0 and stun <= 0.0 and not fleeing:
 		hit_cd = 1.6
 		game.windel_hits(self)
+
+
+## Bewegung je Art: Windeln schweben, Strampler huepfen, Socken zappeln, Staubbaelle rollen.
+func _animate_body(_delta: float) -> void:
+	match kind:
+		"strampler":
+			var hop := absf(sin(t * 5.0))
+			model.position.y = hop * 0.18
+			model.scale = Vector3(1.0 + (1.0 - hop) * 0.08, 1.0 - (1.0 - hop) * 0.1, 1.0)
+			model.rotation.z = sin(t * 5.0) * 0.08
+		"socke":
+			model.position.y = 0.02 + absf(sin(t * 7.0)) * 0.05
+			model.rotation.z = sin(t * 9.0) * 0.25
+		"staubball", "staubchen":
+			facing.position.y = absf(sin(t * 6.0)) * 0.03
+			roll_pivot.rotation.x = -roll
+		_:
+			model.position.y = 0.2 + sin(t * 3.0) * 0.06
+			model.rotation.z = sin(t * 2.2) * 0.1
 
 
 ## Nach einem Treffer bei Luna kurz zurueckweichen.

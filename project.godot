@@ -31,3 +31,9 @@ common/physics_ticks_per_second=60
 
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+
+[importer_defaults]
+
+texture={
+"process/size_limit": 1024
+}

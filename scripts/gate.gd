@@ -36,10 +36,10 @@ func build(width: float) -> void:
 
 
 ## Gibt die Zahl der bisherigen Ruettler zurueck.
-func rattle() -> int:
+func rattle(strength: int = 1) -> int:
 	if is_open:
 		return rattles
-	rattles += 1
+	rattles += strength
 	var tw := create_tween()
 	for i in 6:
 		tw.tween_property(bars, "position:x", bars.position.x + (0.04 if i % 2 == 0 else -0.04), 0.04)

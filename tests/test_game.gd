@@ -2,9 +2,12 @@ extends SceneTree
 ## Spielt die Regeln in Echtzeit durch (Physik laeuft mit, nur ohne Fenster):
 ##   godot --headless --path . -s tests/test_game.gd
 ##
-## Kamera-Richtung in den Tests: yaw -90 Grad, dann ist "vorwaerts" +X (nach rechts auf der Karte)
-## und "rechts" +Z (nach unten auf der Karte).
+## Kamera-Richtung in den Tests: yaw -90 Grad, dann ist "vorwaerts" +X (nach rechts auf der Karte),
+## "rechts" +Z (nach unten auf der Karte), "links" -Z (nach oben) und "zurueck" -X (nach links).
+## Levels: 0 Schlafzimmer, 1 grosses Zimmer, 2 Dachboden, 3 Treppenhaus, 4 Keller, 5 Wohnzimmer.
 
+const Models := preload("res://scripts/models.gd")
+const GuardScript := preload("res://scripts/guard_dog.gd")
 const PLAY := 2
 const EVENT := 4
 const WIN := 5
@@ -15,6 +18,7 @@ var steps: Array = []
 var cur := -1
 var frame := 0
 var pressed: Array = []
+var dog_report := {}
 
 
 func _initialize() -> void:
@@ -23,21 +27,22 @@ func _initialize() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	steps = [
-		{"name": "Hocker an die Tür schieben öffnet sie", "frames": 400, "press": ["move_forward"],
-			"setup": func() -> void: _start(0); _place(3, 5),
+		{"name": "Hocker an die Tür schieben öffnet sie", "frames": 180, "press": ["move_right"],
+			"setup": func() -> void: _start(0); _place(4, 4),
 			"check": func() -> bool: return main.level.doors[0].is_open and main.level.stools[0].fallen},
 		{"name": "Fläschchen aufheben", "frames": 70, "press": ["move_right"],
 			"setup": func() -> void: _start(0); _place(3, 3),
 			"check": func() -> bool: return main.stats["flaschen"] == 1},
 		{"name": "Windel klatscht gegen Luna", "frames": 200, "press": [],
-			"setup": func() -> void: _start(0, true); _place(11, 2),
+			"setup": func() -> void: _start(0, true); _only("windel"); _place(9, 4),
 			"check": func() -> bool: return main.hearts < 3},
 		{"name": "Strampeln trifft auch eine Windel hinter Luna", "frames": 5, "press": [],
 			"setup": func() -> void:
 				_start(0, true)
-				_place(11, 2)
-				var w: Node3D = main.level.windeln[0]
-				w.global_position = main.luna.global_position + Vector3(-0.95, 0, 0)
+				_only("windel")
+				main.has_rattle = false
+				_place(9, 4)
+				main.level.windeln[0].global_position = main.luna.global_position + Vector3(-0.95, 0, 0)
 				main.luna.yaw = -PI * 0.5
 				main.luna_kick(),
 			"check": func() -> bool: return main.level.windeln.is_empty() and main.stats["windeln"] == 1},
@@ -48,53 +53,183 @@ func _initialize() -> void:
 				ev.button_index = MOUSE_BUTTON_LEFT
 				ev.pressed = true
 				return ev.is_action("kick")},
-		{"name": "Aufgehobene Rassel ist in Lunas Hand", "frames": 60, "press": ["move_left"],
-			"setup": func() -> void: _start(1); _place(2, 3),
+		{"name": "Rassel im Bad landet in Lunas Hand", "frames": 60, "press": ["move_left"],
+			"setup": func() -> void: _start(0); _place(12, 4),
 			"check": func() -> bool: return main.has_rattle and main.luna.find_child("rassel_in_hand", true, false) != null},
 		{"name": "Mit der Rassel fliegt die Stinkewindel mit einem Schlag weg", "frames": 5, "press": [],
 			"setup": func() -> void:
-				_start(1, true)
-				_place(14, 8)
+				_start(0, true)
+				_only("stinke")
+				_place(18, 4)
 				main.has_rattle = true
 				main.luna.hold_rattle()
-				var stinke: Node3D = null
-				for w in main.level.windeln:
-					if w.kind == "stinke":
-						stinke = w
-				main.level.windeln = [stinke]
-				stinke.global_position = main.luna.global_position + Vector3(0, 0, 1.35)
+				main.level.windeln[0].global_position = main.luna.global_position + Vector3(0, 0, 1.35)
 				main.luna_kick(),
 			"check": func() -> bool: return main.level.windeln.is_empty()},
-		{"name": "Mama entdeckt Luna vor sich", "frames": 120, "press": [],
-			"setup": func() -> void: _start(1); _place(17, 7),
+		{"name": "Mama entdeckt Luna im Flur", "frames": 120, "press": [],
+			"setup": func() -> void: _start(0); _place(12, 8),
 			"check": func() -> bool: return main.state == EVENT and main.event_action == "restart"},
 		{"name": "Hinter Mama bleibt Luna unentdeckt", "frames": 120, "press": [],
-			"setup": func() -> void: _start(1); _place(8, 8),
+			"setup": func() -> void: _start(0); _place(20, 7),
 			"check": func() -> bool: return main.state == PLAY},
-		{"name": "Dreimal rütteln öffnet das Gitter, Papa horcht", "frames": 5, "press": [],
+		{"name": "Gitter aufschlagen, Mama horcht", "frames": 5, "press": [],
 			"setup": func() -> void:
-				_start(2)
-				_place(10, 4)
-				main.luna.global_position.z += 0.75
-				main.luna.yaw = PI
+				_start(0)
+				main.has_rattle = false
+				_place(4, 8)
+				main.luna.global_position.z += 0.4
 				for i in 3:
 					main.luna_kick(),
 			"check": func() -> bool: return main.level.gates[0].is_open and main.level.parents[0].alert > 0.0},
-		{"name": "Luna krabbelt die Treppe hinunter", "frames": 160, "press": ["move_right"],
+		{"name": "Treppe hinauf: Luna steigt und wird hungrig", "frames": 200, "press": ["move_right"],
 			"setup": func() -> void:
-				_start(2)
-				_place(10, 4)
-				main.level.gates[0].rattles = 2
-				main.level.gates[0].rattle(),
-			"check": func() -> bool: return main.luna.global_position.y < -0.4},
-		{"name": "Leerer Bauch kostet ein Herz", "frames": 60, "press": [],
-			"setup": func() -> void: _start(0); _place(5, 9); main.hunger = 0.3,
-			"check": func() -> bool: return main.hearts == 2},
-		{"name": "Ausgang führt ins nächste Level", "frames": 90, "press": ["move_forward"],
-			"setup": func() -> void: _start(0); _place(18, 7),
+				_start(0)
+				main.level.parents.clear()
+				_place(4, 8)
+				main.level.gates[0].rattle(3),
+			"check": func() -> bool: return main.luna.global_position.y > 0.6 and main.MAX_HUNGER - main.hunger > 2.8},
+		{"name": "Ausgang oben an der Treppe führt weiter", "frames": 90, "press": ["move_right"],
+			"setup": func() -> void: _start(0); main.level.parents.clear(); _place(4, 12),
 			"check": func() -> bool: return main.state == EVENT and main.event_action == "next"},
-		{"name": "Kuschelplatz erreicht", "frames": 90, "press": ["move_right"],
-			"setup": func() -> void: _start(3); _place(13, 3),
+		{"name": "Grosser Staubball zerfällt in zwei kleine", "frames": 5, "press": [],
+			"setup": func() -> void:
+				_start(1, true)
+				_only("staubball")
+				_place(8, 9)
+				main.level.windeln[0].global_position = main.luna.global_position + Vector3(0.8, 0, 0)
+				main.luna_kick(),
+			"check": func() -> bool:
+				var small := 0
+				for w in main.level.windeln:
+					if w.kind == "staubchen":
+						small += 1
+				return small == 2},
+		{"name": "Rollender Staubball bleibt über dem Boden", "frames": 90, "press": [],
+			"setup": func() -> void:
+				_start(1, true)
+				_only("staubball")
+				_place(8, 9)
+				var w: Node3D = main.level.windeln[0]
+				w.global_position = main.luna.global_position + Vector3(3.0, 0, 0)
+				w.knock = Vector3(-1.5, 0, 0),
+			"check": func() -> bool:
+				var w: Node3D = main.level.windeln[0]
+				var boxes: Array = []
+				Models._collect_aabbs(w.model, w.model.get_parent().global_transform, boxes)
+				var low := 999.0
+				for b in boxes:
+					low = minf(low, (b as AABB).position.y)
+				print("         (Staubball: gerollt %.1f rad, tiefster Punkt %.3f m über dem Boden)" % [w.roll, low - w.global_position.y])
+				return w.roll > 1.0 and low - w.global_position.y > -0.08},
+		{"name": "Ohne Luzie bleibt der Dachboden zu", "frames": 60, "press": ["move_back"],
+			"setup": func() -> void: _start(2); main.has_luzie = false; _place(2, 8),
+			"check": func() -> bool: return main.state == PLAY and main.level_index == 2},
+		{"name": "Luzie aufheben, sie sitzt auf Lunas Rücken", "frames": 60, "press": ["move_left"],
+			"setup": func() -> void: _start(2); main.has_luzie = false; _place(13, 2),
+			"check": func() -> bool: return main.has_luzie and main.luna.find_child("luzie_auf_dem_ruecken", true, false) != null},
+		{"name": "Mit Luzie geht es die Treppe runter", "frames": 60, "press": ["move_back"],
+			"setup": func() -> void: _start(2); main.has_luzie = true; _place(2, 8),
+			"check": func() -> bool: return main.state == EVENT and main.event_action == "next"},
+		{"name": "Treppenhaus: erste Treppe hinunter", "frames": 180, "press": ["move_right"],
+			"setup": func() -> void:
+				_start(3)
+				_place(2, 3)
+				for g in main.level.gates:
+					g.rattle(3),
+			"check": func() -> bool: return main.luna.global_position.y < 6.2},
+		{"name": "Ohne Schmusedecke bleibt die Kellertreppe zu", "frames": 60, "press": ["move_forward"],
+			"setup": func() -> void: _start(4); main.has_decke = false; main.level.parents.clear(); _place(12, 1),
+			"check": func() -> bool: return main.state == PLAY and main.level_index == 4},
+		{"name": "Schmusedecke in der Waschküche aufheben", "frames": 60, "press": ["move_back"],
+			"setup": func() -> void: _start(4); main.has_decke = false; _place(2, 12),
+			"check": func() -> bool: return main.has_decke},
+		{"name": "Leerer Bauch kostet ein Herz", "frames": 60, "press": [],
+			"setup": func() -> void: _start(0); _place(18, 12); main.hunger = 0.3,
+			"check": func() -> bool: return main.hearts == 2},
+		{"name": "Wachhund taucht nur doppelt so weit weg auf, wie er sieht", "frames": 1, "press": [],
+			"setup": func() -> void:
+				dog_report = {"min": 999.0, "levels": 0}
+				for lv in 6:
+					_start(lv)
+					var spawned := false
+					for k in 8:
+						if main.spawn_guard_dog():
+							spawned = true
+							var d: float = main.dog.global_position.distance_to(main.luna.global_position)
+							dog_report.min = minf(dog_report.min, d)
+							main.dog.queue_free()
+							main.dog = null
+					if spawned:
+						dog_report.levels += 1,
+			"check": func() -> bool:
+				print("         (Wachhund: in %d von 6 Stockwerken aufgetaucht, nächster Abstand %.1f m, nötig %.1f m)" % [dog_report.levels, dog_report.min, 2.0 * GuardScript.RANGE])
+				return dog_report.levels >= 4 and dog_report.min >= 2.0 * GuardScript.RANGE},
+		{"name": "Wachhund sieht Luna und bellt Alarm", "frames": 60, "press": [],
+			"setup": func() -> void:
+				_start(1)
+				main.level.parents.clear()
+				_place(9, 11)
+				_dog_at(6, 11, -PI * 0.5),
+			"check": func() -> bool: return main.state == EVENT and main.event_action == "restart" and _said("Wachhund")},
+		{"name": "Hinter dem Wachhund bleibt Luna unentdeckt", "frames": 150, "press": [],
+			"setup": func() -> void:
+				_start(1)
+				main.level.parents.clear()
+				_place(3, 11)
+				_dog_at(6, 11, -PI * 0.5),
+			"check": func() -> bool: return main.state == PLAY},
+		{"name": "Ganz nah hört der Wachhund Luna auch von hinten", "frames": 10, "press": [],
+			"setup": func() -> void:
+				_start(1)
+				main.level.parents.clear()
+				_place(6, 11)
+				main.luna.global_position.x -= 0.8
+				_dog_at(6, 11, -PI * 0.5),
+			"check": func() -> bool: return main.state == EVENT and main.event_action == "restart"},
+		{"name": "Wölkchen erzählt ihre Aufgabe in einer Sprechblase", "frames": 30, "press": [],
+			"setup": func() -> void: _start(1); _place(19, 9),
+			"check": func() -> bool: return main.quest_asked and _said("Wölkchen")},
+		{"name": "Wölkchens Halstuch aufheben, Luna trägt es", "frames": 60, "press": ["move_left"],
+			"setup": func() -> void: _start(1); main.has_star = false; _place(4, 2),
+			"check": func() -> bool: return main.carrying == "halstuch" and main.luna.find_child("traegt", true, false) != null},
+		{"name": "Halstuch zu Wölkchen: Dank und Leuchtstern", "frames": 30, "press": [],
+			"setup": func() -> void:
+				main.state = PLAY
+				_place(19, 9),
+			"check": func() -> bool: return main.quest_done and main.has_star and main.luna.get_node_or_null("leuchtstern") != null},
+		{"name": "Lunis Ball abgeben: Luni begleitet Luna", "frames": 30, "press": [],
+			"setup": func() -> void:
+				_start(4)
+				main.level.parents.clear()
+				main.carrying = "tennisball"
+				_place(20, 6),
+			"check": func() -> bool: return main.quest_done and main.companion_node() != null},
+		{"name": "Dreckige Babykleider fliehen vor Luni", "frames": 40, "press": [],
+			"setup": func() -> void:
+				_start(4, true)
+				main.level.parents.clear()
+				_only("strampler")
+				_place(5, 10)
+				main.carrying = "tennisball"
+				main.quest_deliver(main.level.npcs[0])
+				main.level.npcs[0].global_position = main.luna.global_position
+				main.level.windeln[0].global_position = main.luna.global_position + Vector3(1.0, 0, 0),
+			"check": func() -> bool:
+				var d: Vector3 = main.level.windeln[0].global_position - main.luna.global_position
+				return main.hearts == 3 and d.length() > 1.3},
+		{"name": "Ohne Fernbedienung zählt der Kuschelplatz nicht", "frames": 90, "press": ["move_right"],
+			"setup": func() -> void: _start(5); _place(16, 3),
+			"check": func() -> bool: return main.state == PLAY},
+		{"name": "Fernbedienung auf den Couchtisch legen", "frames": 30, "press": [],
+			"setup": func() -> void:
+				_start(5)
+				main.carrying = "fernbedienung"
+				_place(16, 3),
+			"check": func() -> bool: return main.quest_done and main.carrying == ""},
+		{"name": "Danach Kuschelplatz erreicht", "frames": 90, "press": ["move_right"],
+			"setup": func() -> void:
+				main.state = PLAY
+				_place(16, 3),
 			"check": func() -> bool: return main.state == EVENT and main.event_action == "win"},
 	]
 
@@ -108,8 +243,38 @@ func _start(level: int, keep_windeln: bool = false) -> void:
 		main.level.windeln.clear()
 
 
+## Nur Gegner einer Art im Level lassen (den ersten davon).
+func _only(kind: String) -> void:
+	var keep: Node3D = null
+	for w in main.level.windeln:
+		if w.kind == kind and keep == null:
+			keep = w
+		else:
+			w.queue_free()
+	main.level.windeln = [keep] if keep != null else []
+
+
+## Wachhund auf ein Feld legen, Blick in Richtung look_yaw, Kopf startet in der Mitte des Schwenks.
+func _dog_at(x: int, y: int, look_yaw: float) -> void:
+	main.dog_done = true
+	var d := GuardScript.new()
+	d.position = main.level.tile_pos(x, y)
+	main.level.add_child(d)
+	d.setup(main, look_yaw)
+	d.t = 0.0
+	main.dog = d
+
+
+## Hat diese Figur gerade eine Sprechblase?
+func _said(who: String) -> bool:
+	for s in main.speech:
+		if s.who == who:
+			return true
+	return false
+
+
 func _place(x: int, y: int) -> void:
-	main.luna.global_position = main.level.tile_pos(x, y) + Vector3(0, 0.05, 0)
+	main.luna.global_position = main.level.tile_pos(x, y) + Vector3(0, 0.1, 0)
 	main.luna.velocity = Vector3.ZERO
 	main.rig.yaw = -PI * 0.5
 
@@ -127,7 +292,7 @@ func _process(_delta: float) -> bool:
 			print("  ok     ", steps[cur].name)
 		else:
 			failures += 1
-			print("  FEHLER ", steps[cur].name, "  (Zustand %d, Luna %s, Herzen %d)" % [main.state, main.luna.global_position, main.hearts])
+			print("  FEHLER ", steps[cur].name, "  (Zustand %d, Level %d, Luna %s, Herzen %d, Bauch %.1f)" % [main.state, main.level_index, main.luna.global_position, main.hearts, main.hunger])
 	cur += 1
 	if cur >= steps.size():
 		print("FERTIG: %d Fehler" % failures)

@@ -7,6 +7,7 @@ extends Node3D
 const LevelScript := preload("res://scripts/level.gd")
 const LevelData := preload("res://scripts/levels.gd")
 const LunaScript := preload("res://scripts/luna.gd")
+const GuardScript := preload("res://scripts/guard_dog.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const Models := preload("res://scripts/models.gd")
@@ -14,12 +15,15 @@ const Layers := preload("res://scripts/props.gd")
 
 const MAX_HUNGER := 60.0
 const HUNGER_RATE := 0.7        # pro Sekunde
-const STAIRS_FACTOR := 2.5      # Treppe macht hungriger
+const STAIRS_UP := 4.0          # Treppe hinauf macht richtig hungrig
+const STAIRS_DOWN := 2.0        # hinunter etwas weniger
 const STARVE_EVERY := 5.0       # Sekunden pro verlorenem Herz bei leerem Bauch
 const START_HEARTS := 3
 const MAX_HEARTS := 5
 const KICK_REACH := 1.1         # Strampeln trifft rundum bis hierhin (Meter)
 const KICK_REACH_RATTLE := 1.5  # mit der Rassel in der Hand
+const DOG_DELAY_MIN := 12.0      # Wachhund taucht frühestens nach so vielen Sekunden auf
+const DOG_DELAY_MAX := 40.0
 
 enum State { TITLE, INTRO, PLAY, PAUSE, EVENT, WIN }
 
@@ -36,6 +40,20 @@ var starve_t := 0.0
 var grumbled := false
 var has_rattle := false
 var rattle_at_start := false
+var has_luzie := false          # Kuschelhund Luzie (Dachboden)
+var luzie_at_start := false
+var has_decke := false          # Schmusedecke (Waschkueche im Keller)
+var decke_at_start := false
+var has_star := false           # Leuchtstern von Woelkchen
+var star_at_start := false
+var carrying := ""              # Gegenstand der Aufgabe, den Luna gerade traegt
+var quest_done := false
+var quest_asked := false
+var companion: Node3D           # Luni, wenn er Luna begleitet
+var dog: Node3D                 # Wachhund (taucht einmal pro Stockwerk auf)
+var dog_timer := 0.0
+var dog_done := false
+var speech: Array = []          # Sprechblasen ueber Figuren: {node, who, text, until, height}
 var stats: Dictionary = {}
 var said: Dictionary = {}
 var messages: Array = []
@@ -54,6 +72,7 @@ var shot_wait := 90
 var shot_press: Array = []
 var shot_kick := false
 var shot_rattle := false
+var shot_dog := false
 
 
 func _ready() -> void:
@@ -127,7 +146,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				start_game(0)
 			elif event is InputEventKey and event.pressed:
 				var k := (event as InputEventKey).physical_keycode
-				if k >= KEY_1 and k <= KEY_4:
+				if k >= KEY_1 and k < KEY_1 + LevelData.LEVELS.size():
 					start_game(k - KEY_1)
 		State.INTRO:
 			if event.is_action_pressed("confirm") or click:
@@ -185,6 +204,23 @@ func _load_level(i: int) -> void:
 	has_rattle = rattle_at_start
 	if has_rattle:
 		luna.hold_rattle()
+	has_luzie = luzie_at_start
+	has_decke = decke_at_start
+	if has_luzie:
+		luna.hold_luzie()
+	has_star = star_at_start
+	if has_star:
+		luna.add_star()
+	if level.light_mode != "night":
+		luna.add_nightlight(level.light_mode == "dark", has_star)
+	carrying = ""
+	quest_done = false
+	quest_asked = false
+	companion = null
+	dog = null
+	dog_done = false
+	dog_timer = randf_range(DOG_DELAY_MIN, DOG_DELAY_MAX)
+	speech = []
 	said = {}
 	messages = []
 	fade = 1.0
@@ -192,14 +228,18 @@ func _load_level(i: int) -> void:
 
 func _show_title() -> void:
 	state = State.TITLE
-	_load_level(3)
+	_load_level(LevelData.LEVELS.size() - 1)
 	rig.show_orbit(level.goal_center + Vector3(0, 0, 0.6), 6.5, 3.2)
 	luna.global_position = level.goal_center + Vector3(0, 0, 1.4)
 
 
 func start_game(from_level: int = 0) -> void:
 	_reset_stats()
-	rattle_at_start = false
+	# Wer mitten im Haus einsteigt (Tasten 1-6 im Titelbild), hat die Sachen der Stockwerke davor schon.
+	rattle_at_start = from_level > 0
+	luzie_at_start = from_level > 2
+	decke_at_start = from_level > 4
+	star_at_start = from_level > 1
 	_load_level(from_level)
 	state = State.INTRO
 
@@ -207,6 +247,10 @@ func start_game(from_level: int = 0) -> void:
 func _begin_play() -> void:
 	state = State.PLAY
 	tell("Los geht's, Luna!")
+	# Papa fragt im Wohnzimmer gleich nach der Fernbedienung
+	if quest().has("target"):
+		say(level.sitters.get("Papa"), "Papa", quest()["ask"], 1.5)
+		quest_asked = true
 
 
 func _restart_level() -> void:
@@ -229,6 +273,9 @@ func _finish_event() -> void:
 			_restart_level()
 		"next":
 			rattle_at_start = has_rattle
+			luzie_at_start = has_luzie
+			decke_at_start = has_decke
+			star_at_start = has_star
 			_load_level(level_index + 1)
 			state = State.INTRO
 		"win":
@@ -247,6 +294,16 @@ func _show_win() -> void:
 	luna.global_position = level.goal_center
 	luna.yaw = 0.0
 	luna.velocity = Vector3.ZERO
+	# Luzie und die Schmusedecke kuscheln mit
+	var deck := Models.blanket(0.9)
+	deck.position = level.goal_center + Vector3(0, 0.0, 0.25)
+	level.add_child(deck)
+	var dog := Models.luzie(0.34)
+	dog.position = level.goal_center + Vector3(0.28, 0.05, -0.2)
+	dog.rotation.y = PI * 0.15
+	level.add_child(dog)
+	if luna.luzie_node != null:
+		luna.luzie_node.visible = false
 	rig.show_orbit(level.goal_center, 3.0, 1.6)
 
 
@@ -257,7 +314,9 @@ func _process(delta: float) -> void:
 		State.PLAY:
 			stats["zeit"] += delta
 			_tick_hunger(delta)
-			if luna.global_position.y < -6.0:
+			_check_delivery()
+			_tick_dog(delta)
+			if luna.global_position.y < level.min_h - 6.0:
 				_restart_level()
 		State.EVENT:
 			event_age += delta
@@ -266,6 +325,10 @@ func _process(delta: float) -> void:
 				_finish_event()
 		State.WIN:
 			win_time += delta
+	for i in range(speech.size() - 1, -1, -1):
+		var s: Dictionary = speech[i]
+		if time > s.until or not is_instance_valid(s.node):
+			speech.remove_at(i)
 	var want_capture := state == State.PLAY and shot_path == ""
 	if want_capture and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.window_is_focused():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -291,7 +354,11 @@ func _process(delta: float) -> void:
 
 
 func _tick_hunger(delta: float) -> void:
-	var rate := HUNGER_RATE * (STAIRS_FACTOR if level.on_stairs(luna.global_position) else 1.0)
+	# Treppen kosten Kraft, hinauf mehr als hinunter
+	var factor := 1.0
+	if level.on_stairs(luna.global_position):
+		factor = STAIRS_UP if luna.velocity.y > 0.05 else STAIRS_DOWN
+	var rate := HUNGER_RATE * factor
 	hunger = maxf(0.0, hunger - rate * delta)
 	if hunger < MAX_HUNGER * 0.25 and not grumbled:
 		grumbled = true
@@ -340,7 +407,7 @@ func caught(parent: Node3D) -> void:
 	if state != State.PLAY:
 		return
 	stats["erwischt"] += 1
-	bubble(parent.global_position + Vector3(0, 2.3, 0), "Hab dich!", Color("7a3fa0"))
+	say(parent, parent.who, "Hab dich! Ab ins Bett, kleine Maus!", 2.2)
 	_start_event("%s hat Luna entdeckt!\n„Ab ins Bett, kleine Maus!“" % parent.who, "restart", 2.8)
 
 
@@ -355,8 +422,23 @@ func windel_hits(w: Node3D) -> void:
 			hurt("Der Windelkönig plumpst auf Luna. Bäh!")
 		"stinke":
 			hurt("Die Stinkewindel stinkt Luna an. Puh!")
+		"strampler":
+			hurt("Der dreckige Strampler klatscht Luna einen Matschfleck ins Gesicht!")
+		"socke":
+			hurt("Die Stinkesocke wedelt Luna ihren Mief um die Nase!")
+		"staubball", "staubchen":
+			hurt("Hatschi! Ein Staubball pustet Luna Staub in die Nase.")
 		_:
 			hurt("Eine Windel klatscht gegen Luna. Bäh!")
+
+
+## Name eines Gegners fuer Meldungen (mit Artikel im Akkusativ / Nominativ).
+const ENEMY_NAMES := {
+	"windel": ["die Windel", "Die Windel"], "stinke": ["die Stinkewindel", "Die Stinkewindel"],
+	"koenig": ["den Windelkönig", "Der Windelkönig"], "strampler": ["den dreckigen Strampler", "Der Strampler"],
+	"socke": ["die Stinkesocke", "Die Stinkesocke"], "staubball": ["den Staubball", "Der Staubball"],
+	"staubchen": ["das Staubbällchen", "Das Staubbällchen"],
+}
 
 
 ## Reichweite beim Strampeln (rundum), mit Rassel weiter.
@@ -386,23 +468,28 @@ func luna_kick() -> void:
 		var away := to.normalized() if to.length() > 0.05 else luna.forward()
 		var dmg := 2 if has_rattle else 1
 		var gone: bool = w.take_hit(dmg, away)
+		var names: Array = ENEMY_NAMES.get(w.kind, ["die Windel", "Die Windel"])
 		if gone:
 			level.windeln.erase(w)
 			stats["windeln"] += 1
-			poof(w.global_position + Vector3(0, 0.4, 0))
-			bubble(w.global_position + Vector3(0, 0.8, 0), "Bonk!" if has_rattle else "Plopp!", Color("3f6fa0"))
+			var wpos: Vector3 = w.global_position
+			poof(wpos + Vector3(0, 0.4, 0))
+			bubble(wpos + Vector3(0, 0.8, 0), "Bonk!" if has_rattle else "Plopp!", Color("3f6fa0"))
 			w.queue_free()
-			match w.kind:
-				"koenig":
-					tell("Luna vertreibt den Windelkönig! Der Weg ist frei!")
-				"stinke":
-					tell("Weg mit der Stinkewindel!")
-				_:
-					tell("Luna haut die Windel mit der Rassel weg!" if has_rattle else "Luna strampelt die Windel weg!")
+			if w.kind == "koenig":
+				tell("Luna vertreibt den Windelkönig! Der Weg ist frei!")
+			elif w.kind == "staubball":
+				# Grosse Staubbaelle zerfallen in zwei kleine
+				for side in [-1.0, 1.0]:
+					var small: Node3D = level.spawn_enemy("staubchen", wpos + away.rotated(Vector3.UP, side * 1.2) * 0.5)
+					small.knock = away.rotated(Vector3.UP, side * 0.8) * 3.0
+					small.stun = 0.6
+				tell("Puff! Der Staubball zerfällt in zwei kleine Staubbällchen!")
+			else:
+				tell("Luna haut %s mit der Rassel weg!" % names[0] if has_rattle else "Luna strampelt %s weg!" % names[0])
 		else:
 			bubble(w.global_position + Vector3(0, 0.9, 0), "Bonk!" if has_rattle else "Hui!", Color("3f6fa0"))
-			var ename := "Der Windelkönig" if w.kind == "koenig" else "Die Stinkewindel"
-			tell("Getroffen! %s wackelt. (noch %d)" % [ename, w.hp])
+			tell("Getroffen! %s wackelt. (noch %d)" % [names[1], w.hp])
 	for g in level.gates:
 		if g.is_open:
 			continue
@@ -414,16 +501,16 @@ func luna_kick() -> void:
 				near = true
 		if near:
 			hit = true
-			var n: int = g.rattle()
+			var n: int = g.rattle(2 if has_rattle else 1)
 			if g.is_open:
-				bubble(g.global_position + Vector3(0, 1.2, 0), "Klick!", Color("2f6f9f"))
-				tell("Klick! Das Treppengitter springt auf!")
+				bubble(g.global_position + Vector3(0, 1.2, 0), "Krach!", Color("2f6f9f"))
+				tell("Krach! Luna hat das Treppengitter aufgeschlagen!")
 			else:
-				bubble(g.global_position + Vector3(0, 1.2, 0), "Rüttel!", Color("2f6f9f"))
-				tell("Luna rüttelt am Treppengitter! (%d/%d)" % [n, g.RATTLES])
+				bubble(g.global_position + Vector3(0, 1.2, 0), "Bonk!" if has_rattle else "Rüttel!", Color("2f6f9f"))
+				tell("Luna haut aufs Treppengitter! (%d/%d)" % [mini(n, g.RATTLES), g.RATTLES])
 			for p in level.parents:
 				p.hear(pos)
-				bubble(p.global_position + Vector3(0, 2.3, 0), "Hm? Was war das?", Color("3d4a66"))
+				say(p, p.who, "Hm? Was war das für ein Krach?", 2.2)
 	if not hit:
 		say_once("kick", "Luna strampelt mit Armen und Beinen!")
 
@@ -449,6 +536,24 @@ func pick_up(p: Node3D) -> void:
 			luna.hold_rattle()
 			bubble(pos, "Rassel!", Color("d0601f"))
 			tell("Luna nimmt ihre Rassel in die Hand! Damit haut sie die Windeln doppelt so stark.")
+		"U":
+			has_luzie = true
+			luna.hold_luzie()
+			bubble(pos, "Luzie!", Color("c0548a"))
+			tell("Da ist Luzie! Luna drückt ihren Kuschelhund ganz fest. Jetzt wieder runter!")
+		"Q":
+			carrying = quest_item()
+			luna.carry(carrying)
+			var q := quest()
+			bubble(pos, "Gefunden!", Color("3f6fa0"))
+			if q.has("target"):
+				tell("Luna hat %s. Jetzt ab damit auf den Couchtisch!" % q["item_name"])
+			else:
+				tell("Luna hat %s! Jetzt zurück zu %s." % [q["item_name"], q["giver"]])
+		"Y":
+			has_decke = true
+			bubble(pos, "Meine Decke!", Color("3f6fa0"))
+			tell("Die Schmusedecke! Ganz weich. Jetzt nur noch zu Mama und Papa in den 1. Stock.")
 	sparkle(pos)
 	level.pickups.erase(p)
 	p.queue_free()
@@ -462,6 +567,15 @@ func stool_opened_door(door: Node3D) -> void:
 func reach_exit() -> void:
 	if state != State.PLAY:
 		return
+	var needs: Array = LevelData.LEVELS[level_index].get("needs", [])
+	if needs.has("U") and not has_luzie:
+		bubble(luna.global_position + Vector3(0, 0.8, 0), "Luzie?", Color("c0548a"))
+		tell("Ohne Luzie geht Luna nicht weiter. Der Kuschelhund muss hier irgendwo sein!")
+		return
+	if needs.has("Y") and not has_decke:
+		bubble(luna.global_position + Vector3(0, 0.8, 0), "Decke?", Color("3f6fa0"))
+		tell("Erst die Schmusedecke holen! Sie liegt in der Waschküche, ganz hinten im Keller.")
+		return
 	if level_index + 1 >= LevelData.LEVELS.size():
 		reach_goal()
 		return
@@ -471,8 +585,128 @@ func reach_exit() -> void:
 func reach_goal() -> void:
 	if state != State.PLAY:
 		return
+	if quest().get("required", false) and not quest_done:
+		say(level.sitters.get("Papa"), "Papa", "Kuscheln gern, aber zuerst muss die Fernbedienung zurück auf den Couchtisch!", 1.5)
+		return
 	sparkle(level.goal_center + Vector3(0, 0.8, 0))
 	_start_event("Mama! Papa! Luna ist da!", "win", 1.8)
+
+
+# --- Aufgaben (Woelkchen, Luni, Fernbedienung) -----------------------------------------------
+
+func quest() -> Dictionary:
+	return LevelData.LEVELS[level_index].get("quest", {})
+
+
+func quest_item() -> String:
+	return quest().get("item", "")
+
+
+func companion_node() -> Node3D:
+	return companion if companion != null and is_instance_valid(companion) else null
+
+
+## Eine Figur erzaehlt Luna ihre Aufgabe.
+func quest_ask(npc: Node3D) -> void:
+	var q := quest()
+	if q.is_empty():
+		return
+	quest_asked = true
+	say(npc, q["giver"], q["ask"], npc.talk_height())
+
+
+## Luna bringt den Gegenstand (zur Figur oder auf den Couchtisch): Dank und Belohnung.
+func quest_deliver(npc: Node3D) -> void:
+	var q := quest()
+	if q.is_empty():
+		return
+	quest_done = true
+	carrying = ""
+	luna.drop_carried()
+	var where: Vector3 = npc.global_position if npc != null else level.quest_target
+	sparkle(where + Vector3(0, 0.8, 0))
+	if npc != null:
+		say(npc, q["giver"], q["thanks"], npc.talk_height())
+	else:
+		say(level.sitters.get(q["giver"]), q["giver"], q["thanks"], 1.5)
+	match q.get("reward", ""):
+		"leuchtstern":
+			has_star = true
+			luna.add_star()
+			hearts = mini(hearts + 1, MAX_HEARTS)
+			if level.light_mode != "night":
+				luna.add_nightlight(level.light_mode == "dark", true)
+		"begleiter":
+			npc.following = true
+			companion = npc
+		"kuscheln":
+			var remote := Models.quest_item("fernbedienung", 0.25)
+			remote.position = level.quest_target
+			remote.rotation.y = 0.4
+			level.add_child(remote)
+
+
+## Fernbedienung: abgegeben, sobald Luna sie nah an den Couchtisch bringt.
+func _check_delivery() -> void:
+	if carrying == "" or quest_done or level.quest_target == null:
+		return
+	var d: Vector3 = level.quest_target - luna.global_position
+	d.y = 0.0
+	if d.length() < 1.5:
+		quest_deliver(null)
+
+
+# --- Sprechblasen -----------------------------------------------------------------------------
+
+## Sprechblase ueber einer Figur (wird in der Anzeige gezeichnet). height: Hoehe ueber den Fuessen.
+func say(node: Node3D, who: String, text: String, height: float = 1.6) -> void:
+	if node == null or not is_instance_valid(node):
+		tell("%s: %s" % [who, text])
+		return
+	for i in range(speech.size() - 1, -1, -1):
+		if speech[i].node == node:
+			speech.remove_at(i)
+	var duration := clampf(2.5 + text.length() * 0.055, 3.0, 9.0)
+	speech.append({"node": node, "who": who, "text": text, "until": time + duration, "start": time, "height": height})
+
+
+# --- Wachhund ---------------------------------------------------------------------------------
+
+func _tick_dog(delta: float) -> void:
+	if dog_done:
+		return
+	dog_timer -= delta
+	if dog_timer > 0.0:
+		return
+	if spawn_guard_dog():
+		dog_done = true
+	else:
+		dog_timer = 4.0   # kein Platz weit genug weg: spaeter nochmal versuchen
+
+
+## Wachhund an einem zufaelligen Platz erscheinen lassen, aber nur mindestens doppelt so weit
+## von Luna entfernt, wie er sehen kann. Gibt false zurueck, wenn es keinen solchen Platz gibt.
+func spawn_guard_dog() -> bool:
+	var spots: Array = level.dog_spots(luna.global_position, 2.0 * GuardScript.RANGE)
+	if spots.is_empty():
+		return false
+	var spot: Dictionary = spots[randi() % spots.size()]
+	dog = GuardScript.new()
+	dog.position = spot.pos
+	level.add_child(dog)
+	dog.setup(self, spot.yaw)
+	poof(dog.global_position + Vector3(0, 0.4, 0))
+	say(dog, "Wachhund", "Wuff? Wer krabbelt denn da noch herum?", 1.0)
+	tell("Irgendwo ist ein Wachhund aufgetaucht. Nicht von ihm sehen lassen!")
+	return true
+
+
+func dog_alarm(d: Node3D) -> void:
+	if state != State.PLAY:
+		return
+	stats["erwischt"] += 1
+	say(d, "Wachhund", "WUFF! WUFF! WUFF!", 1.0)
+	_start_event("Der Wachhund bellt Alarm!\nMama und Papa wachen auf: Ab ins Bett, Luna!", "restart", 2.8)
 
 
 # --- Effekte -------------------------------------------------------------------------------
@@ -585,13 +819,15 @@ func _read_cmdline() -> bool:
 			shot_rattle = true
 		elif a == "--kick":
 			shot_kick = true
+		elif a == "--dog":
+			shot_dog = true
 	if st == "":
 		return false
 	match st:
 		"title":
 			_show_title()
 		"win":
-			start_game(3)
+			start_game(LevelData.LEVELS.size() - 1)
 			_show_win()
 		_:
 			start_game(clampi(lvl - 1, 0, LevelData.LEVELS.size() - 1))
@@ -604,6 +840,9 @@ func _read_cmdline() -> bool:
 		var parts := tile_arg.split(",")
 		luna.global_position = level.tile_pos(parts[0].to_int(), parts[1].to_int()) + Vector3(0, 0.1, 0)
 		rig.global_position = luna.global_position + Vector3(0, 0.45, 0)
+	if shot_dog:
+		spawn_guard_dog()
+		dog_done = true
 	if yaw_arg != "":
 		rig.yaw = deg_to_rad(yaw_arg.to_float())
 	if pitch_arg != "":

@@ -20,6 +20,8 @@ var crawl_t := 0.0
 var yaw := 0.0
 var rest: Dictionary = {}
 var rattle_node: Node3D
+var luzie_node: Node3D
+var carried_node: Node3D
 
 
 func setup(g: Node) -> void:
@@ -43,6 +45,105 @@ func setup(g: Node) -> void:
 
 func forward() -> Vector3:
 	return Vector3(-sin(yaw), 0, -cos(yaw))
+
+
+## Luzie (Kuschelhund) auf Lunas Ruecken setzen.
+func hold_luzie() -> void:
+	if luzie_node != null and is_instance_valid(luzie_node):
+		return
+	luzie_node = Node3D.new()
+	luzie_node.name = "luzie_auf_dem_ruecken"
+	var dog := Models.luzie(0.24)
+	luzie_node.add_child(dog)
+	var skel := _find_skeleton(model)
+	var bone := ""
+	if skel != null:
+		for candidate in ["Spine02", "Spine01", "Spine"]:
+			if skel.find_bone(candidate) >= 0:
+				bone = candidate
+				break
+	if bone != "":
+		var att := BoneAttachment3D.new()
+		att.bone_name = bone
+		skel.add_child(att)
+		att.add_child(luzie_node)
+		var s := skel.global_transform.basis.get_scale().x
+		luzie_node.scale = Vector3.ONE / maxf(s, 0.0001)
+		# Etwas hinter und ueber den Ruecken, Blick nach hinten wie ein Rucksack
+		luzie_node.position = Vector3(0, 4.0, -9.0)
+		luzie_node.rotation_degrees = Vector3(-20, 180, 0)
+	else:
+		model.add_child(luzie_node)
+		luzie_node.position = Vector3(0, 0.3, 0.12)
+		luzie_node.rotation_degrees = Vector3(0, 180, 0)
+
+
+## Kleines warmes Licht um Luna fuer dunkle Stockwerke (Nachtlicht).
+## Mit Woelkchens Leuchtstern ist es deutlich heller und reicht weiter.
+func add_nightlight(very_dark: bool, star_bonus: bool = false) -> void:
+	var light := get_node_or_null("nachtlicht") as OmniLight3D
+	if light == null:
+		light = OmniLight3D.new()
+		light.name = "nachtlicht"
+		add_child(light)
+	light.light_color = Color("ffe8a8") if star_bonus else Color("ffd8a8")
+	light.light_energy = (1.3 if very_dark else 0.8) * (1.8 if star_bonus else 1.0)
+	light.omni_range = 5.5 if star_bonus else 3.2
+	light.position = Vector3(0, 0.9, 0)
+	light.shadow_enabled = false
+
+
+## Woelkchens Leuchtstern schwebt ueber Lunas Ruecken.
+func add_star() -> void:
+	if get_node_or_null("leuchtstern") != null:
+		return
+	var s := Models.star(0.1)
+	s.name = "leuchtstern"
+	s.position = Vector3(0, 0.75, 0.1)
+	add_child(s)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color("ffe26a")
+	glow.light_energy = 0.6
+	glow.omni_range = 2.0
+	s.add_child(glow)
+
+
+## Gegenstand einer Aufgabe in die linke Hand nehmen (oder wieder abgeben).
+func carry(item: String) -> void:
+	drop_carried()
+	if item == "":
+		return
+	carried_node = Node3D.new()
+	carried_node.name = "traegt"
+	carried_node.add_child(Models.quest_item(item, 0.22))
+	var skel := _find_skeleton(model)
+	if skel != null and skel.find_bone("LeftHand") >= 0:
+		var att := BoneAttachment3D.new()
+		att.bone_name = "LeftHand"
+		skel.add_child(att)
+		att.add_child(carried_node)
+		var s := skel.global_transform.basis.get_scale().x
+		carried_node.scale = Vector3.ONE / maxf(s, 0.0001)
+		carried_node.position = Vector3(0, 5.0, 2.0)
+	else:
+		var hand := model.get_node_or_null("hand_-1") as Node3D
+		(hand if hand != null else model).add_child(carried_node)
+
+
+func drop_carried() -> void:
+	if carried_node != null and is_instance_valid(carried_node):
+		var parent := carried_node.get_parent()
+		carried_node.queue_free()
+		if parent is BoneAttachment3D:
+			parent.queue_free()
+	carried_node = null
+
+
+func _process(delta: float) -> void:
+	var s := get_node_or_null("leuchtstern") as Node3D
+	if s != null:
+		s.rotation.y += delta * 2.0
+		s.position.y = 0.75 + sin(Time.get_ticks_msec() * 0.003) * 0.05
 
 
 ## Rassel in die rechte Hand nehmen (am Handknochen des Meshy-Skeletts,
