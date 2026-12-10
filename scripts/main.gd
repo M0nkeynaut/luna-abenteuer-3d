@@ -48,6 +48,7 @@ var has_decke := false          # Schmusedecke (Waschkueche im Keller)
 var decke_at_start := false
 var has_star := false           # Leuchtstern von Woelkchen
 var star_at_start := false
+var has_eimer := false          # Eimer von Hüpfer: Luna kommt durch den Matsch
 var carrying := ""              # Gegenstand der Aufgabe, den Luna gerade traegt
 var quest_have := 0             # bei Aufgaben mit "count": so viele hat Luna schon gesammelt
 var gold_found: Dictionary = {} # Levels, in denen Luna den goldenen Schnuller gefunden hat (ganzes Spiel)
@@ -222,6 +223,7 @@ func _load_level(i: int) -> void:
 	if level.light_mode in ["dim", "dark"]:
 		luna.add_nightlight(level.light_mode == "dark", has_star)
 	carrying = ""
+	has_eimer = false
 	quest_have = 0
 	quest_done = false
 	quest_asked = false
@@ -454,6 +456,10 @@ func windel_hits(w: Node3D) -> void:
 			hurt("Bsss! Die Hummel brummt Luna um die Ohren und pikst!")
 		"schlauch":
 			hurt("Der freche Gartenschlauch spritzt Luna nass!")
+		"matsch":
+			hurt("Platsch! Das Matschmonster klatscht Luna einen Matschfleck aufs Strampelhöschen!")
+		"ameise":
+			hurt("Autsch! Die Ameise zwickt Luna in den Zeh!")
 		_:
 			hurt("Eine Windel klatscht gegen Luna. Bäh!")
 
@@ -465,6 +471,7 @@ const ENEMY_NAMES := {
 	"socke": ["die Stinkesocke", "Die Stinkesocke"], "staubball": ["den Staubball", "Der Staubball"],
 	"staubchen": ["das Staubbällchen", "Das Staubbällchen"],
 	"hummel": ["die Hummel", "Die Hummel"], "schlauch": ["den Gartenschlauch", "Der Gartenschlauch"],
+	"matsch": ["das Matschmonster", "Das Matschmonster"], "ameise": ["die Ameise", "Die Ameise"],
 }
 
 
@@ -629,8 +636,9 @@ func reach_goal() -> void:
 		return
 	sparkle(level.goal_center + Vector3(0, 0.8, 0))
 	if level_index + 1 < LevelData.LEVELS.size():
-		# Kuscheln im Wohnzimmer: Luna schlaeft ein, weiter geht es am naechsten Morgen.
-		_start_event("Mama! Papa! Luna ist da!\nSie kuschelt sich ganz fest an die beiden und schläft ein ...\n\nAm nächsten Morgen ...", "next", 4.0)
+		# Bei Mama und Papa, aber es geht noch weiter (Wohnzimmer -> Garten, Fruehstueck -> Spielplatz)
+		var txt: String = LevelData.LEVELS[level_index].get("goal_text", "Mama! Papa! Luna ist da!")
+		_start_event(txt, "next", 4.0)
 		return
 	_start_event("Mama! Papa! Luna ist da!", "win", 1.8)
 
@@ -643,6 +651,36 @@ func quest() -> Dictionary:
 
 func quest_item() -> String:
 	return quest().get("item", "")
+
+
+## Schnecki, solange Luna sie begleitet (Ziel der Ameisen), sonst null.
+func escort_node() -> Node3D:
+	if level == null:
+		return null
+	for npc in level.npcs:
+		if is_instance_valid(npc) and npc.has_method("is_target") and npc.is_target():
+			return npc
+	return null
+
+
+## Wie schnell Luna auf ihrem Feld vorankommt: Matsch bremst (ausser mit Eimer), die Rutsche hinunter geht schnell.
+func ground_speed(pos: Vector3, dir: Vector3) -> float:
+	if level == null:
+		return 1.0
+	match level.tile_at(pos):
+		"x":
+			if has_eimer:
+				say_once("eimer_matsch", "Luna schüttet Sand aus dem Eimer in den Matsch. So geht es!")
+				return 1.0
+			say_once("matsch", "Igitt, Matsch! Luna kommt kaum voran. Vielleicht hilft ein Eimer Sand?")
+			return 0.3
+		"u":
+			# Rutsche: hinunter (nach Sueden, +z) mit Schwung, hinauf geht es kaum
+			if dir.z > 0.3:
+				say_once("rutsche", "Huiii! Die Rutsche hinunter!")
+				return 2.6
+			return 0.35
+	return 1.0
 
 
 func companion_node() -> Node3D:
@@ -681,6 +719,10 @@ func quest_deliver(npc: Node3D) -> void:
 				luna.add_nightlight(level.light_mode == "dark", true)
 		"herz":
 			hearts = mini(hearts + 1, MAX_HEARTS)
+		"eimer":
+			has_eimer = true
+			luna.carry("eimer")
+			tell("Luna hat jetzt Hüpfers Eimer. Ab durch den Matsch!")
 		"begleiter":
 			npc.following = true
 			companion = npc
@@ -762,6 +804,14 @@ func splash(sprinkler: Node3D) -> void:
 	luna.knockback(luna.global_position - sprinkler.global_position)
 	bubble(luna.global_position + Vector3(0, 0.7, 0), "Platsch!", Color("2f7fc0"))
 	hurt("Platsch! Der Rasensprenger macht Luna klitschnass.")
+
+
+func swing_hits(_swing: Node3D, dir: Vector3) -> void:
+	if state != State.PLAY:
+		return
+	luna.knockback(dir)
+	bubble(luna.global_position + Vector3(0, 0.7, 0), "Schwups!", Color("e8463c"))
+	hurt("Schwups! Die Schaukel schubst Luna um. Warte, bis sie oben ist!")
 
 
 func mower_hits(mower: Node3D) -> void:

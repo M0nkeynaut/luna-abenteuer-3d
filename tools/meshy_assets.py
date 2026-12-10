@@ -135,6 +135,32 @@ MODELS = [
     {"name": "blumenbeet", "poly": 10000,
      "prompt": "Square raised garden flower bed with a low wooden border, colorful tulips and daisies, "
                "dark soil, " + PROP},
+    # --- Etappe 2: Spielplatz, Gemuesebeet und Gartenhaeuschen (Dezember 2026) ---
+    {"name": "frosch", "poly": 10000,
+     "prompt": "Cute green plush toy frog sitting, big round eyes on top of the head, wide sewn smile, "
+               "light green belly, soft fabric stuffed animal, " + PROP},
+    {"name": "schaufel", "poly": 3000,
+     "prompt": "Small red plastic toy sand shovel for children, short handle, " + PROP},
+    {"name": "eimer", "poly": 4000,
+     "prompt": "Small yellow plastic toy sand bucket with a blue handle, a little sand inside, " + PROP},
+    {"name": "matschmonster", "poly": 6000,
+     "prompt": "Funny small blob monster made of brown mud, dripping, big silly cartoon eyes, cheeky grin, "
+               "toy-like game enemy, " + PROP},
+    {"name": "schnecke", "poly": 8000,
+     "prompt": "Cute friendly garden snail with a big swirly orange and yellow shell, soft green-grey body, "
+               "two little eye stalks, gentle smile, " + PROP},
+    {"name": "salat", "poly": 6000,
+     "prompt": "Fresh green lettuce head with big crisp leaves, " + PROP},
+    {"name": "ameise", "poly": 5000,
+     "prompt": "Funny cheeky red ant monster, six thin legs, big cartoon eyes, small antennae, "
+               "toy-like game enemy, " + PROP},
+    {"name": "gemuesebeet", "poly": 10000,
+     "prompt": "Square vegetable garden bed with a low wooden border, carrots, cabbages and small pumpkins "
+               "growing in dark soil, " + PROP},
+    {"name": "schubkarre", "poly": 8000,
+     "prompt": "Old green garden wheelbarrow with one wheel and wooden handles, a bit of soil inside, " + PROP},
+    {"name": "giesskanne", "poly": 5000,
+     "prompt": "Old zinc metal watering can with a long spout and a round sprinkler head, " + PROP},
     {"name": "goldener_schnuller", "poly": 4000,
      "prompt": "Shiny golden baby pacifier with a small sparkling star on the shield, precious collectible, " + PROP},
 ]

@@ -9,9 +9,9 @@ from collections import deque
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "scripts" / "levels.gd"
-KNOWN = set("#.~:;_DdEGTXZibeaAcozvjnkrmqt12LHMPFSRUYwWK3456BNQV*,=hyfpOC78")
-BLOCKING = set("#EbeaocvzjnkrmqtV12Bhyf")  # Waende und Moebel; Tueren/Gitter gelten als passierbar
-ITEMS = set("FSRUYwWK3456HMPQN*C78pO")
+KNOWN = set("#.~:;_DdEGTXZibeaAcozvjnkrmqt12LHMPFSRUYwWK3456BNQV*,=hyfpOC78sxluJI@09+&$^%")
+BLOCKING = set("#EbeaocvzjnkrmqtV12Bhyfl&$^")  # Waende und Moebel; Tueren/Gitter gelten als passierbar
+ITEMS = set("FSRUYwWK3456HMPQN*C78pOI@0J9+")
 
 
 def blocks(text):
@@ -69,9 +69,9 @@ def check(lv):
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             n = (x + dx, y + dy)
             if n in cells and n not in seen and cells[n] not in BLOCKING:
-                # Hoehenwechsel nur ueber Treppenfelder
+                # Hoehenwechsel nur ueber Treppen- und Rutschenfelder
                 a, b = cells[(x, y)], cells[n]
-                if a != "T" and b != "T" and h[y][x] != h[n[1]][n[0]]:
+                if a not in "Tu" and b not in "Tu" and h[y][x] != h[n[1]][n[0]]:
                     errs.append(f"Kante: {(x, y)} Hoehe {h[y][x]} neben {n} Hoehe {h[n[1]][n[0]]}")
                     continue
                 seen.add(n)
@@ -85,9 +85,10 @@ def check(lv):
     for x in range(cols):
         y = 0
         while y < rows:
-            if m[y][x] == "T":
+            if m[y][x] in "Tu":
+                ch = m[y][x]
                 y0 = y
-                while y < rows and m[y][x] == "T":
+                while y < rows and m[y][x] == ch:
                     y += 1
                 top, bot = h[y0 - 1][x], h[y][x]
                 if top == bot:

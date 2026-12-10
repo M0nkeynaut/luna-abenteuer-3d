@@ -259,9 +259,9 @@ func _initialize() -> void:
 				main.carrying = "haselnuss"
 				_place(21, 9),
 			"check": func() -> bool: return main.quest_done and main.carrying == "" and main.hearts == 4 and _said("Haselnuss")},
-		{"name": "Danach Picknickdecke erreicht: geschafft", "frames": 90, "press": ["move_right"],
+		{"name": "Danach Picknickdecke erreicht: weiter zum Spielplatz", "frames": 90, "press": ["move_right"],
 			"setup": func() -> void: _place(20, 12),
-			"check": func() -> bool: return main.state == EVENT and main.event_action == "win"},
+			"check": func() -> bool: return main.state == EVENT and main.event_action == "next"},
 		{"name": "Im Strahl des Rasensprengers wird Luna nass", "frames": 3, "press": [],
 			"setup": func() -> void:
 				_start(6)
@@ -305,7 +305,102 @@ func _initialize() -> void:
 				for pk in main.level.pickups:
 					if pk.kind == "*":
 						return false
-				return main.gold_found.size() == 1 and main.gold_total() == 7},
+				return main.gold_found.size() == 1 and main.gold_total() == 9},
+		# --- Etappe 2: Spielplatz (Level 8) ---
+		{"name": "Spielplatz: Hüpfer erzählt von der Schaufel", "frames": 20, "press": [],
+			"setup": func() -> void: _start(7); _place(10, 5),
+			"check": func() -> bool: return main.quest_asked and _said("Hüpfer")},
+		{"name": "Im Matsch kommt Luna kaum voran", "frames": 60, "press": ["move_forward"],
+			"setup": func() -> void: _start(7); _place(3, 15); main.set_meta("p0", main.luna.global_position),
+			"check": func() -> bool: return main.luna.global_position.distance_to(main.get_meta("p0")) < 0.6},
+		{"name": "Schaufel zu Hüpfer: Luna bekommt den Eimer", "frames": 20, "press": [],
+			"setup": func() -> void: _start(7); main.carrying = "schaufel"; _place(10, 5),
+			"check": func() -> bool: return main.quest_done and main.has_eimer and _said("Hüpfer")},
+		{"name": "Mit dem Eimer geht es durch den Matsch", "frames": 60, "press": ["move_forward"],
+			"setup": func() -> void: _start(7); main.has_eimer = true; _place(3, 15); main.set_meta("p0", main.luna.global_position),
+			"check": func() -> bool: return main.luna.global_position.distance_to(main.get_meta("p0")) > 1.1},
+		{"name": "Leiter hinauf und Rutsche hinunter", "frames": 800, "press": ["move_right"],
+			"setup": func() -> void: _start(7); _place(14, 4),
+			"check": func() -> bool:
+				var p: Vector3 = main.luna.global_position
+				return p.z > main.level.tile_pos(14, 13).z - 0.4 and p.y < 0.3},
+		{"name": "Oben auf dem Kletterturm ist Luna hoch über dem Boden", "frames": 500, "press": ["move_right"],
+			"setup": func() -> void: _start(7); _place(14, 4),
+			"check": func() -> bool: return main.luna.global_position.y > 1.6 or main.luna.global_position.z > main.level.tile_pos(14, 9).z},
+		{"name": "Schaukel unten: Luna wird geschubst", "frames": 4, "press": [],
+			"setup": func() -> void:
+				_start(7)
+				var sw: Node3D = main.level.swings[0]
+				sw.phase = 0.0
+				main.luna.global_position = sw.global_position + Vector3(0, 0.1, 0),
+			"check": func() -> bool: return main.hearts < 3},
+		{"name": "Schaukel oben: Luna kommt drunter durch", "frames": 6, "press": [],
+			"setup": func() -> void:
+				_start(7)
+				var sw: Node3D = main.level.swings[0]
+				sw.phase = PI * 0.5
+				main.luna.global_position = sw.global_position + Vector3(0, 0.1, 0),
+			"check": func() -> bool: return main.hearts == 3},
+		{"name": "Matschmonster lässt sich wegstrampeln", "frames": 5, "press": [],
+			"setup": func() -> void:
+				_start(7, true)
+				_only("matsch")
+				main.has_rattle = false
+				_place(10, 12)
+				main.level.windeln[0].global_position = main.luna.global_position + Vector3(0.8, 0, 0)
+				main.luna_kick(),
+			"check": func() -> bool: return main.level.windeln.is_empty()},
+		{"name": "Ausgang des Spielplatzes führt zum Gemüsebeet", "frames": 90, "press": ["move_right"],
+			"setup": func() -> void: _start(7); main.has_eimer = true; _place(20, 15),
+			"check": func() -> bool: return main.state == EVENT and main.event_action == "next"},
+		# --- Etappe 2: Gemüsebeet (Level 9) ---
+		{"name": "Gemüsebeet: Schnecki bittet um Begleitung", "frames": 20, "press": [],
+			"setup": func() -> void: _start(8); _place(5, 11),
+			"check": func() -> bool: return _snail().escorting and _said("Schnecki") and _snail().escort_path.size() > 5},
+		{"name": "Ist Luna weit weg, wartet Schnecki", "frames": 60, "press": [],
+			"setup": func() -> void:
+				_start(8)
+				_snail().start_escort()
+				_snail().talked = true
+				_place(20, 3)
+				main.set_meta("s0", _snail().global_position),
+			"check": func() -> bool: return _snail().global_position.distance_to(main.get_meta("s0")) < 0.05},
+		{"name": "Mit Luna in der Nähe kriecht Schnecki los", "frames": 90, "press": [],
+			"setup": func() -> void:
+				_start(8)
+				_snail().start_escort()
+				_snail().talked = true
+				_place(6, 10)
+				main.set_meta("s0", _snail().global_position),
+			"check": func() -> bool: return _snail().global_position.distance_to(main.get_meta("s0")) > 0.4},
+		{"name": "Eine Ameise erschreckt Schnecki", "frames": 60, "press": [],
+			"setup": func() -> void:
+				_start(8, true)
+				_only("ameise")
+				_snail().start_escort()
+				_snail().talked = true
+				_place(6, 10)
+				main.level.windeln[0].global_position = _snail().global_position + Vector3(-1.0, 0, 0),
+			"check": func() -> bool: return _snail().hide_t > 0.0},
+		{"name": "Ohne Schnecki am Salat zählt die Decke nicht", "frames": 90, "press": ["move_right"],
+			"setup": func() -> void: _start(8); _place(20, 12),
+			"check": func() -> bool: return main.state == PLAY and _said("Mama")},
+		{"name": "Schnecki am Salat: Dank und ein Herz extra", "frames": 10, "press": [],
+			"setup": func() -> void:
+				_start(8)
+				_snail().start_escort()
+				_snail().talked = true
+				_snail().path_i = _snail().escort_path.size()
+				main.luna.global_position = _snail().global_position + Vector3(0.6, 0.1, 0),
+			"check": func() -> bool: return main.quest_done and main.hearts == 4 and _said("Schnecki")},
+		{"name": "Danach Picknickdecke: gewonnen", "frames": 90, "press": ["move_right"],
+			"setup": func() -> void: _place(20, 12),
+			"check": func() -> bool: return main.state == EVENT and main.event_action == "win"},
+		{"name": "Schnecki findet einen Weg um die Beete herum", "frames": 1, "press": [],
+			"setup": func() -> void: _start(8),
+			"check": func() -> bool:
+				var path: Array = main.level.find_path(_snail().global_position, main.level.salad_pos)
+				return path.size() >= 18 and path[path.size() - 1].distance_to(main.level.salad_pos) < 1.0},
 	]
 
 
@@ -341,6 +436,14 @@ func _dog_at(x: int, y: int, look_yaw: float) -> void:
 
 
 ## Hat diese Figur gerade eine Sprechblase?
+## Schnecki im Gemuesebeet
+func _snail() -> Node3D:
+	for n in main.level.npcs:
+		if n.who == "Schnecki":
+			return n
+	return null
+
+
 func _said(who: String) -> bool:
 	for s in main.speech:
 		if s.who == who:

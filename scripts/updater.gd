@@ -9,7 +9,7 @@ extends Node
 ## Laeuft nur im fertigen Spiel (Export), nicht im Editor und nicht in den Tests.
 ## Kann das Spiel seinen Ordner nicht beschreiben, oeffnet U stattdessen die Download-Seite.
 
-const VERSION := "1.3"
+const VERSION := "1.4"
 const REPO := "M0nkeynaut/luna-abenteuer-3d"
 const API_URL := "https://api.github.com/repos/" + REPO + "/releases/latest"
 const PAGE_URL := "https://github.com/" + REPO + "/releases/latest"

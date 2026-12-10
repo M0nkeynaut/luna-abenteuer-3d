@@ -214,6 +214,7 @@ func _physics_process(delta: float) -> void:
 			game.luna_kick()
 	var dir := Vector3(input.x, 0, input.y).rotated(Vector3.UP, game.camera_yaw())
 	var speed := SNEAK_SPEED if sneaking else SPEED
+	speed *= game.ground_speed(global_position, dir)
 	# Gewuenschte Geschwindigkeit getrennt fuehren, damit Anstossen (z. B. am Hocker)
 	# Luna nicht jedes Mal fast auf null abbremst.
 	move_vel = move_vel.lerp(dir * speed, minf(1.0, 12.0 * delta))

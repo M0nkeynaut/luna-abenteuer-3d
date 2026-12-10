@@ -266,6 +266,7 @@ const ENEMY_MODELS := {
 	"strampler": ["strampler", 0.6], "socke": ["stinkesocke", 0.5],
 	"staubball": ["staubball", 0.65], "staubchen": ["staubball", 0.32],
 	"hummel": ["hummel", 0.42], "schlauch": ["gartenschlauch", 0.6],
+	"matsch": ["matschmonster", 0.5], "ameise": ["ameise", 0.36],
 }
 
 
@@ -758,6 +759,11 @@ static func quest_item(item: String, size: float = 0.25) -> Node3D:
 			part(n, sphere(size * 0.3), Color("e8d3a8"), Vector3(0, size * 0.72, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
 		"halstuch":
 			part(n, box(Vector3(size, 0.04, size * 0.6)), Color("d83a3a"), Vector3(0, 0.02, 0))
+		"schaufel":
+			part(n, box(Vector3(size * 0.35, 0.03, size * 0.4)), Color("e03a30"), Vector3(0, 0.03, -size * 0.25))
+			part(n, cyl(0.02, 0.02, size * 0.6), Color("e03a30"), Vector3(0, 0.03, size * 0.2), Vector3(PI * 0.5, 0, 0))
+		"eimer":
+			part(n, cyl(size * 0.4, size * 0.3, size * 0.7), Color("f2c230"), Vector3(0, size * 0.35, 0))
 		_:
 			part(n, box(Vector3(size * 0.25, 0.04, size)), Color("1e1e1e"), Vector3(0, 0.02, 0))
 			part(n, sphere(0.015), Color("e03030"), Vector3(0, 0.045, -size * 0.35))
@@ -900,3 +906,103 @@ static func gold_pacifier() -> Node3D:
 	light.position.y = 0.2
 	m.add_child(light)
 	return m
+
+
+# --- Etappe 2: Spielplatz und Gemuesebeet ------------------------------------------
+
+## Hüpfer, der Pluesch-Frosch
+static func frog() -> Node3D:
+	var m := load_model("frosch", 0.5)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	var green := Color("5cb83c")
+	part(n, sphere(0.2), green, Vector3(0, 0.18, 0), Vector3.ZERO, Vector3(1.2, 0.9, 1))
+	part(n, sphere(0.14), green.lightened(0.3), Vector3(0, 0.15, -0.1), Vector3.ZERO, Vector3(1, 0.8, 0.6))
+	for side in [-1.0, 1.0]:
+		part(n, sphere(0.07), green, Vector3(side * 0.1, 0.36, -0.04))
+		part(n, sphere(0.04), Color.WHITE, Vector3(side * 0.1, 0.38, -0.09))
+		part(n, sphere(0.02), Color("1e1a1a"), Vector3(side * 0.1, 0.38, -0.12))
+	return n
+
+
+## Schnecki, die Schnecke
+static func snail() -> Node3D:
+	var m := load_model("schnecke", 0.45)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, capsule(0.07, 0.4), Color("a8b09a"), Vector3(0, 0.07, 0), Vector3(PI * 0.5, 0, 0))
+	part(n, sphere(0.15), Color("e89a3a"), Vector3(0, 0.2, 0.05))
+	for side in [-1.0, 1.0]:
+		part(n, cyl(0.01, 0.01, 0.12), Color("a8b09a"), Vector3(side * 0.04, 0.17, -0.17), Vector3(-0.4, 0, 0))
+		part(n, sphere(0.02), Color("1e1a1a"), Vector3(side * 0.04, 0.23, -0.2))
+	return n
+
+
+## Salatkopf: Ziel fuer Schnecki
+static func lettuce() -> Node3D:
+	var m := load_model("salat", 0.4)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, sphere(0.18), Color("7acb4a"), Vector3(0, 0.14, 0), Vector3.ZERO, Vector3(1, 0.75, 1))
+	return n
+
+
+static func veggie_bed() -> Node3D:
+	var m := load_model_fit("gemuesebeet", Vector3(1.15, 0.6, 1.15))
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(Vector3(1.15, 0.25, 1.15)), Color("8a5a32"), Vector3(0, 0.125, 0))
+	part(n, box(Vector3(1.05, 0.05, 1.05)), Color("3a2a1c"), Vector3(0, 0.26, 0))
+	for i in 4:
+		part(n, sphere(0.12), Color("5f9a3c"), Vector3((i % 2 - 0.5) * 0.5, 0.35, (i / 2 - 0.5) * 0.5))
+	return n
+
+
+static func wheelbarrow() -> Node3D:
+	var m := load_model_fit("schubkarre", Vector3(0.7, 0.6, 1.15))
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, box(Vector3(0.6, 0.3, 0.7)), Color("3f7a3a"), Vector3(0, 0.4, 0))
+	part(n, cyl(0.15, 0.15, 0.06), Color("1e1e1e"), Vector3(0, 0.15, -0.45), Vector3(0, 0, PI * 0.5))
+	return n
+
+
+static func watering_can() -> Node3D:
+	var m := load_model("giesskanne", 0.5, 3)
+	if m != null:
+		return m
+	var n := Node3D.new()
+	part(n, cyl(0.13, 0.15, 0.3), Color("9aa4a8"), Vector3(0, 0.15, 0))
+	part(n, cyl(0.02, 0.03, 0.35), Color("9aa4a8"), Vector3(0, 0.25, -0.2), Vector3(-0.8, 0, 0))
+	return n
+
+
+## Spinnennetz in einer Ecke des Gartenhaeuschens (duenne, halbdurchsichtige Faeden)
+static func cobweb() -> Node3D:
+	var n := Node3D.new()
+	var silk := mat(Color(1, 1, 1, 0.45), 0.4, 0.3)
+	silk.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for i in 6:
+		var a := float(i) / 6.0 * PI
+		var mi := MeshInstance3D.new()
+		mi.mesh = box(Vector3(0.9, 0.006, 0.006))
+		mi.material_override = silk
+		mi.rotation = Vector3(0, PI * 0.25, a)
+		n.add_child(mi)
+	for r in [0.12, 0.24, 0.38]:
+		var ring := MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = r - 0.004
+		t.outer_radius = r
+		t.rings = 12
+		t.ring_segments = 3
+		ring.mesh = t
+		ring.material_override = silk
+		ring.rotation = Vector3(PI * 0.5, PI * 0.25, 0)
+		n.add_child(ring)
+	return n

@@ -11,8 +11,9 @@ const STATS := {
 	"strampler": [2, 0.8, 0.26, 0.6], "socke": [1, 1.3, 0.2, 0.5],
 	"staubball": [2, 0.9, 0.3, 0.6], "staubchen": [1, 1.2, 0.16, 0.45],
 	"hummel": [1, 1.25, 0.2, 0.55], "schlauch": [2, 0.75, 0.26, 0.6],
+	"matsch": [1, 0.8, 0.24, 0.55], "ameise": [1, 1.05, 0.16, 0.45],
 }
-const GROUND_KINDS := ["strampler", "socke", "staubball", "staubchen", "schlauch"]
+const GROUND_KINDS := ["strampler", "socke", "staubball", "staubchen", "schlauch", "matsch", "ameise"]
 const ROLLING_KINDS := ["staubball", "staubchen"]
 
 var kind := "windel"
@@ -137,8 +138,18 @@ func _physics_process(delta: float) -> void:
 		if from_dog.length() < 3.0:
 			fleeing = true
 			v = from_dog.normalized() * speed * 1.3
+	# Ameisen wollen Schnecki aergern, solange sie unterwegs ist
+	var snail: Node3D = game.escort_node() if kind == "ameise" else null
 	if fleeing:
 		pass
+	elif snail != null and stun <= 0.0:
+		var to_snail := snail.global_position - global_position
+		to_snail.y = 0.0
+		if to_snail.length() < 0.5:
+			snail.scare()
+			retreat(-to_snail)
+		else:
+			v = to_snail.normalized() * speed
 	elif stun > 0.0:
 		# benommen oder auf dem Rueckzug: nicht jagen
 		v = Vector3.ZERO
@@ -160,7 +171,8 @@ func _physics_process(delta: float) -> void:
 	if look.length() > 0.05:
 		facing.rotation.y = lerp_angle(facing.rotation.y, atan2(-look.x, -look.z), minf(1.0, 5.0 * delta))
 	roll += Vector3(velocity.x, 0, velocity.z).length() * delta / maxf(ball_half, 0.1)
-	if d < reach and absf(dy) < 0.8 and hit_cd <= 0.0 and stun <= 0.0 and not fleeing:
+	# Ameisen auf dem Weg zu Schnecki lassen Luna in Ruhe
+	if d < reach and absf(dy) < 0.8 and hit_cd <= 0.0 and stun <= 0.0 and not fleeing and snail == null:
 		hit_cd = 1.6
 		game.windel_hits(self)
 
@@ -184,6 +196,12 @@ func _animate_body(_delta: float) -> void:
 			model.position.y = 0.45 + sin(t * 5.0) * 0.08
 			model.position.x = sin(t * 3.1) * 0.05
 			model.rotation.z = sin(t * 11.0) * 0.12
+		"matsch":
+			# wabbelt
+			var wob := sin(t * 6.0)
+			model.scale = Vector3(1.0 + wob * 0.1, 1.0 - wob * 0.1, 1.0 + wob * 0.1)
+		"ameise":
+			model.position.y = absf(sin(t * 14.0)) * 0.02
 		"schlauch":
 			# schlaengelt sich am Boden
 			model.position.y = 0.02

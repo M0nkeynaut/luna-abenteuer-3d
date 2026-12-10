@@ -251,7 +251,7 @@ func _draw_win() -> void:
 		Art.heart(self, h.pos, h.size, col)
 	draw_rect(Rect2(0, 0, w, 220), Color(0.05, 0.03, 0.12, 0.35))
 	text(Vector2(0, 100), "Geschafft!", 64, Color("ffe1ee"), HORIZONTAL_ALIGNMENT_CENTER, w, true, 12, Color("3a2050"))
-	var story := "Luna sitzt zwischen Mama und Papa auf der Picknickdecke. Die Sonne scheint, Haselnuss knabbert zufrieden an einer Nuss, und Luzie ist auch dabei. Was für ein Abenteuer!"
+	var story: String = LevelData.LEVELS[LevelData.LEVELS.size() - 1].get("win_story", "Luna ist bei Mama und Papa. Was für ein Abenteuer!")
 	draw_multiline_string_outline(font_bold, Vector2((w - 760) * 0.5, 150), story, HORIZONTAL_ALIGNMENT_CENTER, 760, 21, -1, 6, Color("3a2050"))
 	draw_multiline_string(font_bold, Vector2((w - 760) * 0.5, 150), story, HORIZONTAL_ALIGNMENT_CENTER, 760, 21, -1, Color("fff2e2"))
 	var st: Dictionary = game.stats

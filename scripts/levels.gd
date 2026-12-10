@@ -33,10 +33,19 @@ extends RefCounted
 ##   p  Rasensprenger     O  Maehroboter (faehrt hin und her, Richtung in "dirs")
 ##   C  Eichhoernchen Haselnuss (Aufgabe)        7  Hummel           8  Gartenschlauch
 ##   _  Picknickdecke (mit "rug": "picknick")
+##   s  Sand (Sandkasten)  x  Matschpfuetze (bremst, ausser Luna hat den Eimer)
+##   l  Holzwand (Kletterturm), steht auf der Hoehe ihres Feldes
+##   u  Rutsche: wie eine Treppe, hinunter mit Schwung
+##   J  Schaukel (schwingt entlang der Karte nach oben und unten)
+##   I  Pluesch-Frosch Hüpfer (Aufgabe)   @  Schnecke Schnecki (begleiten)   0  Salat (Ziel fuer Schnecki)
+##   9  Matschmonster      +  Ameise (aergert Schnecki)
+##   &  Gemuesebeet        $  Schubkarre         ^  Giesskanne       %  Spinnennetz
+##   h  draussen: Hauswand bzw. Wand des Gartenhaeuschens ("house_h" = Hoehe, "shed_roof" = [x0, y0, x1, y1] Flachdach)
 ##
 ## Aufgaben: "count" = so viele Q-Felder muss Luna sammeln, bevor sie abgeben kann.
 ## "required": true = ohne erledigte Aufgabe zaehlt das Ziel nicht ("blocked" ist der Hinweis dazu).
 ## "no_dog": true = in diesem Level taucht kein Wachhund auf.
+## "goal_text": Einblendung am Ziel, wenn es danach noch weitergeht. "win_story": Text im Schlussbild.
 ##
 ## "heights": Hoehenkarte (Ziffer x STEP Meter), "raise": Rechtecke [x0, y0, x1, y1, Ziffer].
 ## Treppenfelder T bekommen ihre Hoehe aus den Feldern ober- und unterhalb der Treppe.
@@ -254,6 +263,7 @@ const LEVELS := [
 			"required": true,
 			"blocked": "Kuscheln gern, aber zuerst muss die Fernbedienung zurück auf den Couchtisch!",
 		},
+		"goal_text": "Mama! Papa! Luna ist da!\nSie kuschelt sich ganz fest an die beiden und schläft ein ...\n\nAm nächsten Morgen ...",
 		"rug": "puzzle",
 		"wall": Color("efcf96"),
 		"o_style": "sofa",
@@ -284,7 +294,7 @@ const LEVELS := [
 			"Rasensprenger drehen sich. Wer im Wasserstrahl steht, wird nass und verliert ein Herz.",
 			"Der Mähroboter fährt seine Bahn. Warte, bis er vorbei ist!",
 			"Hummeln und der freche Gartenschlauch lassen sich wegstrampeln.",
-			"Erst mit allen Nüssen für Haselnuss geht es zu Mama und Papa.",
+			"Erst mit allen Nüssen für Haselnuss geht es zu Mama und Papa zum Frühstück.",
 		],
 		"quest": {
 			"giver": "Haselnuss",
@@ -303,6 +313,7 @@ const LEVELS := [
 		"light": "day",
 		"no_dog": true,
 		"rug": "picknick",
+		"goal_text": "Frühstück auf der Picknickdecke!\nMama sagt: „Und jetzt darfst du spielen gehen, Luna.“",
 		"wall": Color("e9dcc4"),
 		"dirs": {"O": Vector2i(1, 0)},
 		"map": [
@@ -324,6 +335,107 @@ const LEVELS := [
 			"#,y,,,,,,,,cc,,,,,,,,,,,,#",
 			"#*,,,,,,,,,cc,,,f,,,,,,ff#",
 			"#,,,,,,,Q,,,,,,,,,,,,,p,y#",
+			"##########################",
+		],
+	},
+	{
+		"name": "Der Spielplatz",
+		"floor": "Hinter der Hecke",
+		"start_yaw": 180.0,
+		"intro": "Hinter der Hecke liegt der Spielplatz: Sandkasten, Schaukeln und ein Kletterturm mit Rutsche. Am Sandkasten sitzt Hüpfer, ein Plüsch-Frosch, und sucht etwas. Und vor dem Ausgang ist alles voller Matsch!",
+		"tips": [
+			"Hüpfer hat seine Schaufel im Sandkasten verloren. Als Dank gibt es seinen Eimer.",
+			"Im Matsch kommt Luna kaum voran. Mit dem Eimer schüttet sie Sand hinein.",
+			"Die Leiter führt auf den Kletterturm, die Rutsche hinunter geht mit Schwung. Oben glitzert etwas!",
+			"Nicht unter der Schaukel durchkrabbeln, wenn sie gerade herunterschwingt.",
+			"Matschmonster lassen sich wegstrampeln.",
+		],
+		"quest": {
+			"giver": "Hüpfer",
+			"item": "schaufel",
+			"item_name": "Hüpfers Schaufel",
+			"task": "Hüpfers Schaufel im Sandkasten finden",
+			"ask": "Quak! Hallo Luna! Ich habe meine rote Schaufel im Sandkasten verbuddelt und finde sie nicht mehr. Hilfst du mir suchen?",
+			"thanks": "Quak quak, meine Schaufel! Danke! Nimm meinen Eimer. Mit Sand drin kommst du durch jede Matschpfütze.",
+			"reward": "eimer",
+		},
+		"outdoor": true,
+		"light": "day",
+		"no_dog": true,
+		"wall": Color("c8a070"),
+		"exit_label": "Zum Gemüsebeet ➜",
+		"raise": [[13, 5, 13, 7, 1], [15, 5, 15, 7, 1], [12, 8, 16, 10, 1], [13, 11, 13, 12, 1], [15, 11, 15, 12, 1]],
+		"map": [
+			"########################",
+			"#L,,,,,,,,,,,,,,,,,,,,y#",
+			"#,,,,,,,,,,,,,,,,,,,,,,#",
+			"#,,ssssss,,,,,,,,,,,,F,#",
+			"#,,ssssss,I,,,,,,,,J,,,#",
+			"#,,sssQss,,,,lTl,,,,,,,#",
+			"#,,ssssss,,,,lTl,,,,,,,#",
+			"#,,,,,,,,,,,,lTl,,,,,,,#",
+			"#y,,,,,,,,,,l*..l,,,,,,#",
+			"#,,,,,,,,,,,l...l,,,,,,#",
+			"#,,,,,,,F,,,llull,,,,J,#",
+			"#,,,,,,,,,9,,lul,,,,,,,#",
+			"#,S,,,,,,,,,,lul,,,9,,,#",
+			"#,,,,,,,,,,,,,,,,,,,,,,#",
+			"#xxxx9xxxxxxxxxxxxxxxxx#",
+			"#xxxxxxxxxxxxxx9xxxxxxx#",
+			"#,,,y,,,,,,,,,,,,,,,XX,#",
+			"########################",
+		],
+	},
+	{
+		"name": "Das Gemüsebeet",
+		"floor": "Mittags im Garten",
+		"start_yaw": 180.0,
+		"intro": "Zwischen Gartenhäuschen und Gemüsebeeten wohnt Schnecki, eine kleine Schnecke. Sie hat Hunger auf ein frisches Salatblatt, aber der Salat wächst ganz am anderen Ende. Und die Ameisen ärgern sie, wo sie nur können.",
+		"tips": [
+			"Schnecki kriecht nur weiter, wenn Luna in ihrer Nähe bleibt.",
+			"Erwischt eine Ameise Schnecki, verkriecht sie sich kurz in ihrem Haus. Strampel die Ameisen weg!",
+			"Im dämmrigen Gartenhäuschen lohnt es sich, genau hinzuschauen.",
+			"Wenn Schnecki satt ist, gibt es Mittagessen bei Mama und Papa.",
+		],
+		"quest": {
+			"giver": "Schnecki",
+			"escort": true,
+			"item": "",
+			"item_name": "Schnecki",
+			"task": "Schnecki zum Salat begleiten",
+			"ask": "Hallöchen, Luna! Ich hätte so gern ein Salatblatt. Der Salat wächst ganz da drüben. Begleitest du mich? Allein trau ich mich nicht, wegen der Ameisen.",
+			"thanks": "Mmmh, frischer Salat! Danke, dass du auf mich aufgepasst hast, Luna. Lauf schnell, es gibt Mittagessen!",
+			"reward": "herz",
+			"required": true,
+			"blocked": "Schnecki wartet noch auf ihren Salat. Hilf ihr zuerst!",
+			"blocked_by": "Mama",
+		},
+		"outdoor": true,
+		"light": "day",
+		"no_dog": true,
+		"rug": "picknick",
+		"wall": Color("8a6a4a"),
+		"house_h": 2.5,
+		"shed_roof": [2, 2, 8, 7],
+		"win_story": "Luna sitzt zwischen Mama und Papa auf der Picknickdecke. Schnecki knabbert an ihrem Salatblatt, Luzie ist auch dabei, und die Sonne scheint warm. Was für ein Abenteuer!",
+		"map": [
+			"##########################",
+			"#y,,,,,,,,,,,,,,,,,,,,,,,#",
+			"#,hhhhhhh,,,,,,,,,,,,,,F,#",
+			"#,h%...%h,,&&,,&&,,&&,,,,#",
+			"#,h..i..h,,,,,,,,,,,,,,,,#",
+			"#,h....*h,,,,,,,,,,,,,,,,#",
+			"#,h^...$h,,&&,,&&,,&&+,,,#",
+			"#,hhh.hhh,,,,,,,,,,,,,,,,#",
+			"#,,,,,,,,,,,,,,,,+,,,,,,,#",
+			"#y,,,,,,,,+,,,p,,,,,,,,0,#",
+			"#,,,,@,,,,,,,,,,,,,,,,,,,#",
+			"#,,,,,,,,,,,,,+,,,,,,,,,,#",
+			"#,,,,,,,+,,,,,,,,,,+,,,,,#",
+			"#,,,,,,,,,,,,,,,,,_____,,#",
+			"#,,,,,,,,,,,+,,,,,_1Z2_,,#",
+			"#L,,,,,,,,,,,,,,,,_____,7#",
+			"#,,,,,,,,,F,,y,,,,,,,,,,y#",
 			"##########################",
 		],
 	},
