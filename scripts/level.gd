@@ -21,7 +21,7 @@ const DOOR_H := 2.15
 const PUZZLE := [Color("f4707f"), Color("f6a55a"), Color("f2d04a"), Color("62c98a"), Color("5fa8ee")]
 const PARENT_TILES := [".", "~", "_", "d", "g", ":", ";", "i", ",", "=", "s", "x"]
 const ENTITY_CHARS := ["L", "w", "W", "K", "3", "4", "5", "6", "7", "8", "M", "P", "H", "F", "S", "R", "U", "Y",
-	"B", "N", "C", "Q", "*", "p", "O", "I", "@", "9", "+", "J", "0"]
+	"B", "N", "C", "Q", "*", "p", "O", "I", "@", "9", "+", "J", "0", "!"]
 const ENEMY_KINDS := {"w": "windel", "W": "stinke", "K": "koenig", "3": "strampler", "4": "socke",
 	"5": "staubball", "6": "staubchen", "7": "hummel", "8": "schlauch", "9": "matsch", "+": "ameise"}
 const NPC_NAMES := {"B": "Wölkchen", "N": "Luni", "C": "Haselnuss", "I": "Hüpfer", "@": "Schnecki"}
@@ -61,6 +61,8 @@ var screens: Array = []       # Bildschirmlichter im Gaming-Raum
 var sprinklers: Array = []
 var mowers: Array = []
 var swings: Array = []
+var mounds: Array = []         # Sandhuegel ohne etwas darunter ("!")
+var sand_spots: Array = []     # Sandflecken auf dem Matsch
 var salad_pos = null          # Ziel fuer Schnecki
 var outdoor := false
 var center := Vector3.ZERO
@@ -137,7 +139,7 @@ func _parse() -> void:
 
 
 func _floor_under(x: int, y: int) -> String:
-	var count := {".": 0, "~": 0, "_": 0, ":": 0, ";": 0, ",": 0, "=": 0}
+	var count := {".": 0, "~": 0, "_": 0, ":": 0, ";": 0, ",": 0, "=": 0, "s": 0, "x": 0}
 	for o in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		var n: Vector2i = Vector2i(x, y) + o
 		if n.x < 0 or n.y < 0 or n.x >= cols or n.y >= rows:
@@ -148,7 +150,7 @@ func _floor_under(x: int, y: int) -> String:
 	var best := "."
 	if outdoor:
 		best = ","
-	for k in ["~", "_", ":", ";", "="]:
+	for k in ["~", "_", ":", ";", "=", "s", "x"]:
 		if count[k] > count[best]:
 			best = k
 	return best
@@ -203,7 +205,7 @@ func find_path(from: Vector3, to: Vector3) -> Array:
 
 
 func _walkable(ch: String) -> bool:
-	return ch in [".", "~", "_", "d", "T", "X", "Z", "g", ":", ";", "i", "G", ",", "=", "s", "x", "u", "%"]
+	return ch in [".", "~", "_", "d", "T", "X", "Z", "g", ":", ";", "i", "G", ",", "=", "s", "x", "u", "%", "!"]
 
 
 ## Hoehe an Weltposition z im Feld (x, y). Treppen werden zwischen ihren Enden interpoliert.
@@ -231,6 +233,25 @@ func tile_pos(x: int, y: int) -> Vector3:
 
 func on_stairs(pos: Vector3) -> bool:
 	return tile(int(pos.x / TILE), int(pos.z / TILE)) == "T"
+
+
+## Sand aus dem Eimer auf den Matsch schuetten (hoechstens ein Fleck alle 35 cm).
+## Gibt true zurueck, wenn ein neuer Fleck dazugekommen ist.
+func pour_sand(pos: Vector3) -> bool:
+	for spot in sand_spots:
+		var d: Vector3 = spot - pos
+		d.y = 0.0
+		if d.length() < 0.35:
+			return false
+	sand_spots.append(pos)
+	var patch := Models.sand_patch(randf_range(0.32, 0.42))
+	patch.position = Vector3(pos.x, height_at(int(pos.x / TILE), int(pos.z / TILE), pos.z) + 0.012 + sand_spots.size() * 0.0001, pos.z)
+	add_child(patch)
+	# kurz aufploppen
+	patch.scale *= 0.2
+	var tw := patch.create_tween()
+	tw.tween_property(patch, "scale", Vector3(1.0, 1.0, patch.scale.z * 5.0), 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return true
 
 
 ## Feld unter einer Weltposition (fuer Matsch und Rutsche).
@@ -373,6 +394,8 @@ func _floor_kind(ch: String) -> String:
 			return "carpet"
 		",", "p", "O", "C", "y", "f", "7", "8", "I", "@", "9", "+", "J", "0", "&", "$", "^":
 			return "grass"
+		"!":
+			return "sand"
 		"=":
 			return "path"
 		"s":
@@ -1269,6 +1292,11 @@ func _spawn_entities() -> void:
 				npcs.append(npc)
 				if ch == "B":
 					_add_blocker(p, Vector3(TILE * 0.8, 1.1, TILE * 0.8))
+			"!":
+				var mound := Models.sand_mound()
+				mound.position = p
+				add_child(mound)
+				mounds.append(mound)
 			"J":
 				var swing: Node3D = SwingScript.new()
 				swing.position = p

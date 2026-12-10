@@ -9,9 +9,14 @@ const Layers := preload("res://scripts/props.gd")
 var kind := "F"
 var model: Node3D
 var t := 0.0
+var game: Node
+var buried := false   # im Sand verbuddelt: erst ausgraben (strampeln), dann aufheben
+var mound: Node3D
+var glow: MeshInstance3D
 
 
-func setup(k: String, game: Node) -> void:
+func setup(k: String, g: Node) -> void:
+	game = g
 	kind = k
 	t = randf() * TAU
 	collision_layer = 0
@@ -39,7 +44,7 @@ func setup(k: String, game: Node) -> void:
 		_:
 			model = Models.rattle()
 	add_child(model)
-	var glow := MeshInstance3D.new()
+	glow = MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 0.3
 	disc.bottom_radius = 0.3
@@ -53,11 +58,39 @@ func setup(k: String, game: Node) -> void:
 	glow.position.y = 0.02
 	add_child(glow)
 	body_entered.connect(func(body: Node3D) -> void:
-		if body is Luna:
+		if body is Luna and not buried:
 			game.pick_up(self))
+	if k == "Q" and game.quest().get("buried", false):
+		bury()
+
+
+## Im Sand vergraben: nur ein Sandhuegel, aus dem ein kleines Stueck herausschaut.
+func bury() -> void:
+	buried = true
+	glow.visible = false
+	model.position.y = -0.2
+	model.rotation = Vector3(0.6, 0.4, 0)
+	mound = Models.sand_mound()
+	add_child(mound)
+
+
+## Ausgraben: Huegel weg, der Gegenstand huepft heraus und laesst sich aufheben.
+func dig() -> void:
+	if not buried:
+		return
+	buried = false
+	mound.queue_free()
+	glow.visible = true
+	model.rotation = Vector3.ZERO
+	# Ist Luna schon drin, sofort aufheben
+	for body in get_overlapping_bodies():
+		if body is Luna:
+			game.call_deferred("pick_up", self)
 
 
 func _process(delta: float) -> void:
 	t += delta
+	if buried:
+		return
 	model.rotation.y += delta * 1.4
 	model.position.y = 0.1 + sin(t * 2.5) * 0.05

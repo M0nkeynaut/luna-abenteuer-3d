@@ -47,7 +47,7 @@ Im Titelbild springen die Tasten 1 bis 9 direkt in ein Level. Luna hat dann die 
 | 5 | Erdgeschoss: Der dunkle Keller | Dunkler Keller mit flackernden Glühbirnen und Waschküche, Garage mit Auto, Gaming-Raum mit leuchtenden Bildschirmen. Papa läuft im Flur. Luni, ein grosser alter Plüsch-Labrador, hat seinen Ball verloren. Die Schmusedecke liegt in der Waschküche. |
 | 6 | 1. Stock: Das Wohnzimmer | Küche mit Esszimmer, Klo, Wohnzimmer mit Spielteppich. Die Fernbedienung muss zurück auf den Couchtisch, dann wartet der Windelkönig und der Kuschelplatz zwischen Mama und Papa. Dort schläft Luna ein. |
 | 7 | Am nächsten Morgen: Der Garten | Tageslicht, Wiese, Apfelbäume, Blumenbeete und Hecken. Das Eichhörnchen Haselnuss hat fünf Nüsse verloren, die überall im Garten liegen. Rasensprenger drehen sich, ein Mähroboter zieht seine Bahn, Hummeln und ein frecher Gartenschlauch greifen an. Ziel ist die Picknickdecke, auf der Mama und Papa frühstücken, aber erst, wenn Haselnuss alle Nüsse hat. |
-| 8 | Hinter der Hecke: Der Spielplatz | Sandkasten, zwei Schaukeln und ein Kletterturm mit Leiter und Rutsche (oben liegt der goldene Schnuller). Der Plüsch-Frosch Hüpfer hat seine Schaufel im Sandkasten verloren und schenkt Luna dafür seinen Eimer. Vor dem Ausgang liegt ein breiter Streifen Matsch, durch den Luna nur mit dem Eimer gut vorankommt. Matschmonster greifen an. |
+| 8 | Hinter der Hecke: Der Spielplatz | Sandkasten, zwei Schaukeln und ein Kletterturm mit Leiter und Rutsche (oben liegt der goldene Schnuller). Der Plüsch-Frosch Hüpfer sitzt gleich beim Start und hat seine Schaufel drüben im grossen Sandkasten verbuddelt, unter einem von fünf Sandhügeln. Luna strampelt auf den Hügeln herum, bis sie die Schaufel ausbuddelt, und bekommt dafür Hüpfers Eimer. Vor dem Ausgang liegt ein breiter Streifen Matsch, durch den Luna nur mit dem Eimer gut vorankommt. Matschmonster greifen an. |
 | 9 | Mittags im Garten: Das Gemüsebeet | Gemüsebeete und ein dämmriges Gartenhäuschen mit Schubkarre, Giesskanne und Spinnweben. Die Schnecke Schnecki will zum Salat am anderen Ende und kriecht nur, solange Luna bei ihr bleibt. Ameisen wollen sie ärgern. Ist Schnecki satt, gibt es Mittagessen auf der Picknickdecke, und das Abenteuer ist geschafft. |
 
 ## Regeln
@@ -64,7 +64,7 @@ Im Titelbild springen die Tasten 1 bis 9 direkt in ein Level. Luna hat dann die 
 
 **Garten:** Ein Rasensprenger hat zwei Wasserstrahlen, die sich langsam im Kreis drehen. Wer drinsteht, wird nass, verliert ein Herz und rutscht ein Stück weg. Der Mähroboter fährt auf seiner Bahn hin und her und schubst Luna ins Gras, wenn er sie erwischt. Im Garten gibt es keinen Wachhund.
 
-**Spielplatz:** Die Schaukeln schwingen hin und her. Ist der Sitz gerade unten und Luna darunter, wird sie umgeschubst und verliert ein Herz. Die Leiter führt auf den Kletterturm, die Rutsche hinunter geht gut doppelt so schnell, hinauf kaum. Matsch bremst Luna auf ein Drittel, mit Hüpfers Eimer schüttet sie Sand hinein und krabbelt normal.
+**Spielplatz:** Die Schaukeln schwingen hin und her. Ist der Sitz gerade unten und Luna darunter, wird sie umgeschubst und verliert ein Herz. Die Leiter führt auf den Kletterturm, die Rutsche hinunter geht gut doppelt so schnell, hinauf kaum. Matsch bremst Luna auf ein Drittel, mit Hüpfers Eimer schüttet sie Sand hinein und krabbelt normal. Wo sie mit dem Eimer durchkrabbelt, bleibt eine Sandspur im Matsch liegen.
 
 **Gemüsebeet:** Schnecki sucht sich selbst den Weg um Beete und Bäume herum. Ist Luna weiter als drei Meter weg, wartet sie und ruft. Erwischt eine Ameise sie, verkriecht sie sich ein paar Sekunden in ihrem Haus. Solange Schnecki unterwegs ist, jagen die Ameisen nur sie, nicht Luna.
 
@@ -125,7 +125,7 @@ Wände, Böden, Treppen, Türen, Gitter und das Dach entstehen im Code aus den T
 godot --headless --path . -s tests/test_game.gd
 ```
 
-Das Skript spielt 65 Situationen in Echtzeit durch, mit Physik, aber ohne Fenster. Darunter sind Hocker und Tür, Gegner und Rassel, Mamas Blick, Gitter, Treppen und Hunger, Luzie, die Schmusedecke, der Wachhund (Abstand beim Auftauchen in allen Stockwerken, Alarm), die Sprechblasen, die vier Aufgaben, der Kuschelplatz, der Übergang in den Garten, Nüsse sammeln, Rasensprenger, Mähroboter, Hummel, Gartenschlauch, die goldenen Schnuller, Matsch und Eimer, Leiter und Rutsche, Schaukel, Matschmonster, Schnecki begleiten mit Wegsuche und Ameisen.
+Das Skript spielt 68 Situationen in Echtzeit durch, mit Physik, aber ohne Fenster. Darunter sind Hocker und Tür, Gegner und Rassel, Mamas Blick, Gitter, Treppen und Hunger, Luzie, die Schmusedecke, der Wachhund (Abstand beim Auftauchen in allen Stockwerken, Alarm), die Sprechblasen, die vier Aufgaben, der Kuschelplatz, der Übergang in den Garten, Nüsse sammeln, Rasensprenger, Mähroboter, Hummel, Gartenschlauch, die goldenen Schnuller, Matsch und Eimer mit Sandspur, Schaufel ausbuddeln, Leiter und Rutsche, Schaukel, Matschmonster, Schnecki begleiten mit Wegsuche und Ameisen.
 
 ```bash
 godot --headless --path . -s tests/test_updater.gd
@@ -145,7 +145,7 @@ Bildschirmfotos aus einer bestimmten Lage:
 godot --path . -- --state=play --level=2 --tile=4,7 --yaw=-90 --pitch=-30 --press=move_forward --shot=bild.png
 ```
 
-`--rattle` gibt Luna die Rassel in die Hand, `--kick` lässt sie kurz vor dem Bild strampeln, `--dog` lässt den Wachhund sofort auftauchen. `tests/inspect_model.gd` zeigt Aufbau, Skelett und Animationen einer Modelldatei.
+`--rattle` gibt Luna die Rassel in die Hand, `--kick` lässt sie kurz vor dem Bild strampeln, `--dog` lässt den Wachhund sofort auftauchen, `--eimer` gibt Luna Hüpfers Eimer. `tests/inspect_model.gd` zeigt Aufbau, Skelett und Animationen einer Modelldatei.
 
 ## Exporte bauen
 

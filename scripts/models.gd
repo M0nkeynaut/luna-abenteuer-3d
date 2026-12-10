@@ -1006,3 +1006,34 @@ static func cobweb() -> Node3D:
 		ring.rotation = Vector3(PI * 0.5, PI * 0.25, 0)
 		n.add_child(ring)
 	return n
+
+
+## Kleiner Sandhuegel im Sandkasten (vielleicht ist etwas darunter verbuddelt)
+static func sand_mound() -> Node3D:
+	var n := Node3D.new()
+	var m := mat(Color("c9a35e"), 1.0)
+	m.vertex_color_is_srgb = true
+	var mi := MeshInstance3D.new()
+	mi.mesh = sphere(0.38)
+	mi.material_override = m
+	mi.scale = Vector3(1.0, 0.5, 1.0)
+	mi.position.y = 0.02
+	n.add_child(mi)
+	return n
+
+
+## Sandfleck auf dem Matsch (wenn Luna Sand aus dem Eimer schuettet)
+static func sand_patch(radius: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = radius
+	c.bottom_radius = radius * 1.08
+	c.height = 0.03
+	c.radial_segments = 14
+	c.rings = 1
+	mi.mesh = c
+	mi.material_override = mat(Color("d9b46c"), 1.0)
+	mi.scale = Vector3(1.0, 1.0, randf_range(0.75, 1.0))
+	mi.rotation.y = randf() * TAU
+	return mi
+

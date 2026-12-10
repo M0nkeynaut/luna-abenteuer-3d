@@ -78,6 +78,7 @@ var shot_press: Array = []
 var shot_kick := false
 var shot_rattle := false
 var shot_dog := false
+var shot_eimer := false
 
 
 func _ready() -> void:
@@ -545,8 +546,34 @@ func luna_kick() -> void:
 			for p in level.parents:
 				p.hear(pos)
 				say(p, p.who, "Hm? Was war das für ein Krach?", 2.2)
+	if _dig(pos):
+		hit = true
 	if not hit:
 		say_once("kick", "Luna strampelt mit Armen und Beinen!")
+
+
+## Strampeln im Sandkasten: Sandhuegel in der Naehe aufwuehlen. Unter einem liegt Hüpfers Schaufel.
+func _dig(pos: Vector3) -> bool:
+	var dug := false
+	for p in level.pickups:
+		if is_instance_valid(p) and p.buried and _flat_dist(p.global_position, pos) < 1.0:
+			p.dig()
+			dug = true
+			_burst(p.global_position + Vector3(0, 0.2, 0), Color("d9b46c"), 30, 0.04, 2.6, -9.0)
+			bubble(p.global_position + Vector3(0, 0.8, 0), "Da ist sie!", Color("e03a30"))
+			tell("Luna buddelt etwas Rotes aus dem Sand: Hüpfers Schaufel!")
+	for m in level.mounds.duplicate():
+		if is_instance_valid(m) and _flat_dist(m.global_position, pos) < 1.0:
+			level.mounds.erase(m)
+			dug = true
+			_burst(m.global_position + Vector3(0, 0.2, 0), Color("d9b46c"), 24, 0.04, 2.2, -9.0)
+			bubble(m.global_position + Vector3(0, 0.7, 0), "Nur Sand ...", Color("a07a3a"))
+			m.queue_free()
+	return dug
+
+
+func _flat_dist(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 func pick_up(p: Node3D) -> void:
@@ -670,6 +697,8 @@ func ground_speed(pos: Vector3, dir: Vector3) -> float:
 	match level.tile_at(pos):
 		"x":
 			if has_eimer:
+				if level.pour_sand(pos):
+					_burst(pos + Vector3(0, 0.35, 0), Color("d9b46c"), 14, 0.03, 0.8, -9.0)
 				say_once("eimer_matsch", "Luna schüttet Sand aus dem Eimer in den Matsch. So geht es!")
 				return 1.0
 			say_once("matsch", "Igitt, Matsch! Luna kommt kaum voran. Vielleicht hilft ein Eimer Sand?")
@@ -932,6 +961,8 @@ func _read_cmdline() -> bool:
 			shot_rattle = true
 		elif a == "--kick":
 			shot_kick = true
+		elif a == "--eimer":
+			shot_eimer = true
 		elif a == "--dog":
 			shot_dog = true
 	if st == "":
@@ -953,6 +984,9 @@ func _read_cmdline() -> bool:
 		var parts := tile_arg.split(",")
 		luna.global_position = level.tile_pos(parts[0].to_int(), parts[1].to_int()) + Vector3(0, 0.1, 0)
 		rig.global_position = luna.global_position + Vector3(0, 0.45, 0)
+	if shot_eimer:
+		has_eimer = true
+		luna.carry("eimer")
 	if shot_dog:
 		spawn_guard_dog()
 		dog_done = true
